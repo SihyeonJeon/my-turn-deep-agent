@@ -1,0 +1,132 @@
+{
+  "event": "05-withdrawal",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "d53bcab8218d6ebfbb546097e175d063bbc7bdfd0d72d9a7137b60d5d7ce8d9b",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01UgqvRqWLBZE9PEwXoneWky",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "id": "toolu_01UgqvRqWLBZE9PEwXoneWky",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3135,
+          "output_tokens": 58,
+          "total_tokens": 3193,
+          "input_token_details": {
+            "cache_read": 2752,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 379,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "a735864f26de29f5ab5240195041eec01f23574ef005000c43b740bf7f8b6ab2",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_011MCRVdkbxfp6Jyb9ks51Kk",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "changes": [
+                {
+                  "key": "windmap-photo-original-approval",
+                  "kind": "policy",
+                  "op": "drop",
+                  "quote": "지도 사진 원본 사용 승인 요청을 취소합니다.",
+                  "material": true
+                }
+              ],
+              "rationale": "작업자가 사진 원본 승인 요청을 취소하고 공개 사용이 허용된 그림으로 교체했으므로 승인 항목을 닫습니다."
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "changes": [
+                {
+                  "key": "windmap-photo-original-approval",
+                  "kind": "policy",
+                  "op": "drop",
+                  "quote": "지도 사진 원본 사용 승인 요청을 취소합니다.",
+                  "material": true
+                }
+              ],
+              "rationale": "작업자가 사진 원본 승인 요청을 취소하고 공개 사용이 허용된 그림으로 교체했으므로 승인 항목을 닫습니다."
+            },
+            "id": "toolu_011MCRVdkbxfp6Jyb9ks51Kk",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3307,
+          "output_tokens": 196,
+          "total_tokens": 3503,
+          "input_token_details": {
+            "cache_read": 3131,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 174,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [
+      {
+        "key": "windmap-photo-original-approval",
+        "kind": "policy",
+        "op": "drop",
+        "title": "",
+        "action": "",
+        "readiness": null,
+        "deadline": null,
+        "blocker": null,
+        "material": true,
+        "file": "/report.txt",
+        "quote": "지도 사진 원본 사용 승인 요청을 취소합니다."
+      }
+    ],
+    "rationale": "작업자가 사진 원본 승인 요청을 취소하고 공개 사용이 허용된 그림으로 교체했으므로 승인 항목을 닫습니다.",
+    "uncertain": false
+  }
+}

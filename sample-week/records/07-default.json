@@ -1,0 +1,19 @@
+{
+  "at": "2027-02-17T13:20:00+09:00",
+  "changes": [],
+  "event": "07-default",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "paperforest",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 2752,
+      "calls": 1,
+      "estimated_usd": 0.0022091999999999997,
+      "input_tokens": 3064,
+      "output_tokens": 131,
+      "reported_calls": 1
+    }
+  }
+}

@@ -1,0 +1,138 @@
+{
+  "event": "12-review",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "8eb149a1c18666b5fd2e6e663eb611aea0b3bb3d5ba5922ae4b00b5dd10daab6",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01HFs6LPxxogMDn8M6Kr7eay",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "id": "toolu_01HFs6LPxxogMDn8M6Kr7eay",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3081,
+          "output_tokens": 58,
+          "total_tokens": 3139,
+          "input_token_details": {
+            "cache_read": 2752,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 325,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "38e07858b79511aa01ffed92e78ce2e5443a56089427ca6f047435e50c309eee",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_017YyvXGnTDbqwUJbjHNk6Vh",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "changes": [
+                {
+                  "key": "approve-final-file-release",
+                  "kind": "release",
+                  "op": "add",
+                  "title": "최종 파일 공개 승인",
+                  "quote": "운영자가 공개에 승인해야 배포를 시작할 수 있습니다.",
+                  "action": "종이숲 소리 기록 최종 파일 공개를 승인할지 결정",
+                  "readiness": "ready",
+                  "material": true
+                }
+              ],
+              "rationale": "작업자가 공개 승인을 요청했고, 공개 발송은 운영자 관여 대상입니다."
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "changes": [
+                {
+                  "key": "approve-final-file-release",
+                  "kind": "release",
+                  "op": "add",
+                  "title": "최종 파일 공개 승인",
+                  "quote": "운영자가 공개에 승인해야 배포를 시작할 수 있습니다.",
+                  "action": "종이숲 소리 기록 최종 파일 공개를 승인할지 결정",
+                  "readiness": "ready",
+                  "material": true
+                }
+              ],
+              "rationale": "작업자가 공개 승인을 요청했고, 공개 발송은 운영자 관여 대상입니다."
+            },
+            "id": "toolu_017YyvXGnTDbqwUJbjHNk6Vh",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3260,
+          "output_tokens": 229,
+          "total_tokens": 3489,
+          "input_token_details": {
+            "cache_read": 3077,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 181,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [
+      {
+        "key": "approve-final-file-release",
+        "kind": "release",
+        "op": "add",
+        "title": "최종 파일 공개 승인",
+        "action": "종이숲 소리 기록 최종 파일 공개를 승인할지 결정",
+        "readiness": "ready",
+        "deadline": null,
+        "blocker": null,
+        "material": true,
+        "file": "/report.txt",
+        "quote": "운영자가 공개에 승인해야 배포를 시작할 수 있습니다."
+      }
+    ],
+    "rationale": "작업자가 공개 승인을 요청했고, 공개 발송은 운영자 관여 대상입니다.",
+    "uncertain": false
+  }
+}

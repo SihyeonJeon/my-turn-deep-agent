@@ -1,0 +1,33 @@
+{
+  "at": "2027-02-15T09:30:00+09:00",
+  "changes": [],
+  "event": "03-window",
+  "gate": "clock",
+  "notice_checks": [
+    {
+      "checked_at": "2027-02-15T09:30:00+09:00",
+      "deadline_override": false,
+      "key": "entrance-sign-copy-choice",
+      "notice": {
+        "at": "2027-02-15T09:30:00+09:00",
+        "event": "notice-7eb282501d670c5dbbb60706",
+        "item": "entrance-sign-copy-choice",
+        "reason": "new",
+        "text": "할 일 · 입구 안내판 최종 문안 A안/B안 선택\n안내판 최종 문안 A안 또는 B안을 선택해 확정\n“운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다.”"
+      },
+      "state": "notified"
+    }
+  ],
+  "notices": [
+    {
+      "at": "2027-02-15T09:30:00+09:00",
+      "event": "notice-7eb282501d670c5dbbb60706",
+      "item": "entrance-sign-copy-choice",
+      "reason": "new",
+      "text": "할 일 · 입구 안내판 최종 문안 A안/B안 선택\n안내판 최종 문안 A안 또는 B안을 선택해 확정\n“운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다.”"
+    }
+  ],
+  "state": "ok",
+  "topic": "starhall",
+  "usage": {}
+}

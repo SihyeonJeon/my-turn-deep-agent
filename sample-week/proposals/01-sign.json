@@ -1,0 +1,94 @@
+{
+  "event": "01-sign",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "62842975ab5d4ae7964b99d9c5ff2e7fce2aefd19b3553061953e96707565b34",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01GTua3rPT8hrxCvVC9jK9oz",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "rationale": "작업자 보고: 입구 안내판 문안 A/B안 중 선택이 필요하며, 선택 전에는 인쇄소에 원본을 넘길 수 없음. 창업자가 직접 결정해야 하는 항목.",
+              "changes": [
+                {
+                  "key": "entrance-sign-copy-choice",
+                  "kind": "design",
+                  "op": "add",
+                  "title": "입구 안내판 최종 문안 A안/B안 선택",
+                  "action": "안내판 최종 문안 A안 또는 B안을 선택해 확정",
+                  "quote": "운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다.",
+                  "readiness": "ready",
+                  "material": true
+                }
+              ]
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "rationale": "작업자 보고: 입구 안내판 문안 A/B안 중 선택이 필요하며, 선택 전에는 인쇄소에 원본을 넘길 수 없음. 창업자가 직접 결정해야 하는 항목.",
+              "changes": [
+                {
+                  "key": "entrance-sign-copy-choice",
+                  "kind": "design",
+                  "op": "add",
+                  "title": "입구 안내판 최종 문안 A안/B안 선택",
+                  "action": "안내판 최종 문안 A안 또는 B안을 선택해 확정",
+                  "quote": "운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다.",
+                  "readiness": "ready",
+                  "material": true
+                }
+              ]
+            },
+            "id": "toolu_01GTua3rPT8hrxCvVC9jK9oz",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3083,
+          "output_tokens": 298,
+          "total_tokens": 3381,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 3079,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [
+      {
+        "key": "entrance-sign-copy-choice",
+        "kind": "design",
+        "op": "add",
+        "title": "입구 안내판 최종 문안 A안/B안 선택",
+        "action": "안내판 최종 문안 A안 또는 B안을 선택해 확정",
+        "readiness": "ready",
+        "deadline": null,
+        "blocker": null,
+        "material": true,
+        "file": "/report.txt",
+        "quote": "운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다."
+      }
+    ],
+    "rationale": "작업자 보고: 입구 안내판 문안 A/B안 중 선택이 필요하며, 선택 전에는 인쇄소에 원본을 넘길 수 없음. 창업자가 직접 결정해야 하는 항목.",
+    "uncertain": false
+  }
+}

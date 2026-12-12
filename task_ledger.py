@@ -305,7 +305,7 @@ def next_digest(at):
     return scheduled if local <= scheduled else scheduled + timedelta(days=1)
 
 
-def render_notice(item, reason, event):
+def render_notice(item, reason, event, *, legacy=False):
     title={"new":"할 일","changed":"바뀐 내용","near":"기한 임박","digest":"모아보기"}[reason]
     deadline=f" · {item['deadline']}" if item["deadline"] else ""
     phase=" · 준비 중" if not item["ready"] else ""
@@ -313,8 +313,27 @@ def render_notice(item, reason, event):
     detail=f"\n{action}" if action else ""
     text=f"{title}{phase} · {item['title']}{detail}{deadline}\n“{item['source']['quote']}”"
     notification={"item":item["key"],"at":event.at.isoformat(),"reason":reason,"event":event.id,"text":text}
+    if reason=="near" and not legacy:
+        notification["deadline"]=item["deadline"]
     item["notices"].append(notification)
     return notification
+
+
+def notice_deadline(notice):
+    if notice.get("reason")!="near":
+        return None
+    deadline=notice.get("deadline")
+    if not deadline:
+        # Earlier receipts carried the deadline at the end of the rendered header.
+        parts=notice.get("text","").rsplit("\n“",1)[0].rsplit(" · ",1)
+        if len(parts)==2:
+            deadline=parts[1]
+    if deadline:
+        try:
+            return datetime.fromisoformat(deadline)
+        except ValueError:
+            pass
+    return None
 
 
 def place_notice(item,event,timing,reason):
@@ -424,9 +443,11 @@ def clock(standing,event,timing,legacy=False,notify=True):
             notices.append(render_notice(item,"digest",event))
             item["digest_at"]=None
             bumped[key]=item
-        if near and (item["ready"] or timing!="wait") and not any(n["reason"]=="near" for n in item["notices"]):
+        already_reminded=any(n["reason"]=="near" and (legacy or notice_deadline(n)==due)
+                             for n in item["notices"])
+        if near and (item["ready"] or timing!="wait") and not already_reminded:
             if not any(n["item"]==key for n in notices):
-                notices.append(render_notice(item,"near",event))
+                notices.append(render_notice(item,"near",event,legacy=legacy))
             bumped[key]=item
     return bumped,notices
 
@@ -567,7 +588,6 @@ def main():
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
     from notice_policy import drain, register, timing_value
     parser.add_argument("--timing",type=timing_value,default="30")
-    parser.add_argument("--review-model",default=HAIKU)
     sub=parser.add_subparsers(dest="mode",required=True)
     for name in ("live","recorded","events"):
         cmd=sub.add_parser(name)
@@ -575,7 +595,6 @@ def main():
         cmd.add_argument("--model",default=os.getenv("MODEL"))
         cmd.add_argument("--tapes",type=Path,default=Path("tapes-ledger"))
         cmd.add_argument("--cascade",action="store_true")
-        cmd.add_argument("--review-tapes",type=Path)
     sub.add_parser("list")
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
@@ -632,11 +651,9 @@ def main():
                          trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)
-            reviews=drain(opts.state,event.topic,event.at,opts.timing,opts.review_model,
-                          tapes=opts.review_tapes,offline=opts.mode=="recorded" or (opts.mode=="events" and not (opts.model or opts.cascade)))
-            result["notice_checks"]=reviews
-            result["notices"]=[r["notice"] for r in reviews if "notice" in r]
-            errors|=any(r["state"]=="review_error" for r in reviews)
+            checks=drain(opts.state,event.topic,event.at,opts.timing)
+            result["notice_checks"]=checks
+            result["notices"]=[r["notice"] for r in checks if "notice" in r]
         errors|=result["state"]=="error"
         print(encode(result),flush=True)
     return int(errors)

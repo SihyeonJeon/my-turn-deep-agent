@@ -1,0 +1,70 @@
+{
+  "at": "2027-02-19T15:40:00+09:00",
+  "changes": [
+    {
+      "action": "검토용 최종본을 확인하고 2027-02-19 16:00 KST 전에 직접 최종 제출",
+      "blocker": null,
+      "deadline": "2027-02-19T16:00:00+09:00",
+      "digest_at": null,
+      "key": "windmap-final-submit",
+      "kind": "submission",
+      "notices": [],
+      "original_source": {
+        "event": "10-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "바람골 지도 최종본은 운영자가 직접 제출해야 하며"
+      },
+      "ready": true,
+      "since": "2027-02-19T15:40:00+09:00",
+      "source": {
+        "event": "10-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "바람골 지도 최종본은 운영자가 직접 제출해야 하며"
+      },
+      "status": "new",
+      "title": "바람골 지도 최종본 직접 제출 (16:00 KST 마감)",
+      "updated": "2027-02-19T15:40:00+09:00"
+    }
+  ],
+  "event": "10-deadline",
+  "notice_checks": [
+    {
+      "checked_at": "2027-02-19T15:40:00+09:00",
+      "deadline_override": true,
+      "key": "windmap-final-submit",
+      "notice": {
+        "at": "2027-02-19T15:40:00+09:00",
+        "deadline": "2027-02-19T16:00:00+09:00",
+        "event": "notice-545a49bb5594765ff7846ad3",
+        "item": "windmap-final-submit",
+        "reason": "near",
+        "text": "기한 임박 · 바람골 지도 최종본 직접 제출 (16:00 KST 마감)\n검토용 최종본을 확인하고 2027-02-19 16:00 KST 전에 직접 최종 제출 · 2027-02-19T16:00:00+09:00\n“바람골 지도 최종본은 운영자가 직접 제출해야 하며”"
+      },
+      "state": "notified"
+    }
+  ],
+  "notices": [
+    {
+      "at": "2027-02-19T15:40:00+09:00",
+      "deadline": "2027-02-19T16:00:00+09:00",
+      "event": "notice-545a49bb5594765ff7846ad3",
+      "item": "windmap-final-submit",
+      "reason": "near",
+      "text": "기한 임박 · 바람골 지도 최종본 직접 제출 (16:00 KST 마감)\n검토용 최종본을 확인하고 2027-02-19 16:00 KST 전에 직접 최종 제출 · 2027-02-19T16:00:00+09:00\n“바람골 지도 최종본은 운영자가 직접 제출해야 하며”"
+    }
+  ],
+  "state": "ok",
+  "topic": "windmap",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 5868,
+      "calls": 2,
+      "estimated_usd": 0.0066728,
+      "input_tokens": 6641,
+      "output_tokens": 454,
+      "reported_calls": 2
+    }
+  }
+}

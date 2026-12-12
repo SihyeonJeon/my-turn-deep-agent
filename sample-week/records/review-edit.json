@@ -1,0 +1,51 @@
+[
+  {
+    "kind": "interrupt",
+    "data": [
+      {
+        "action_requests": [
+          {
+            "name": "dispatch",
+            "args": {
+              "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“종이숲 소리 기록 최종 파일 공개를 승인할지 결정”"
+            },
+            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다. 검토 대상은 다음과 같습니다.\\n“종이숲 소리 기록 최종 파일 공개를 승인할지 결정”'}"
+          }
+        ],
+        "review_configs": [
+          {
+            "action_name": "dispatch",
+            "allowed_decisions": [
+              "approve",
+              "edit",
+              "reject"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "review_input",
+    "data": {
+      "action": "edit",
+      "text": "종이숲 소리 기록은 소개 문구를 확인한 뒤 공개합니다.",
+      "at": "2027-02-21T11:35:00+09:00",
+      "suppress": false
+    }
+  },
+  {
+    "kind": "outbox",
+    "data": {
+      "body": "보조 에이전트입니다. 운영자가 고친 회신을 전달합니다.\n“종이숲 소리 기록은 소개 문구를 확인한 뒤 공개합니다.”",
+      "local": true
+    }
+  },
+  {
+    "kind": "review_receipt",
+    "data": {
+      "state": "edit",
+      "same_checkpoint": "ledger-e36984f03482faef61cc51b2f1a8dded"
+    }
+  }
+]

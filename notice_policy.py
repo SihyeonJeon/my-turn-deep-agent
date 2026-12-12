@@ -4,8 +4,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from agent import fingerprint
-from run import write_record
-from task_ledger import Incoming, KST, OPEN, items, load, locked, render_notice, save
+from task_ledger import Incoming, KST, OPEN, items, load, locked, notice_deadline, render_notice, save
 
 
 def timing_value(value):
@@ -47,9 +46,8 @@ def register(root, event, result):
                     save(entry,{"key":item["key"],"updated":item["updated"]})
 
 
-def drain(root, topic, at, timing, model, *, tapes=None, offline=False):
-    """Review due revisions using the reports and verified replies available at the tick."""
-    from digest_review import review_digest
+def drain(root, topic, at, timing):
+    """Record due revisions that are still open and have no verified owner activity."""
     path=root/"jobs"/topic
     sent=[]
     with locked(path):
@@ -57,9 +55,14 @@ def drain(root, topic, at, timing, model, *, tapes=None, offline=False):
         events=history(path,at)
         verified_activity={e.at for e in events if e.kind=="operator"}
         verified_activity.update(datetime.fromisoformat(value) for value in load(path/"owner-activity.json",[]))
-        label=next((e.job_label for e in reversed(events) if e.job_label),topic)
+        results=path/"notice-results"
+        near_deadlines=set()
+        for file in results.glob("*.json"):
+            notice=load(file).get("notice",{})
+            if deadline:=notice_deadline(notice):
+                near_deadlines.add((notice["item"],deadline))
         for entry in sorted((path/"notice-queue").glob("*.json")):
-            done=path/"notice-results"/entry.name
+            done=results/entry.name
             if done.is_file():
                 entry.unlink()
                 continue
@@ -78,78 +81,15 @@ def drain(root, topic, at, timing, model, *, tapes=None, offline=False):
                     verdict["state"]="expired"
                 elif not override and any(start<=time<=due for time in verified_activity):
                     verdict["state"]="owner_active"
+                elif override and (item["key"],deadline) in near_deadlines:
+                    verdict["state"]="deadline_already_notified"
                 else:
-                    tape=load(tapes/entry.name) if tapes else None
-                    if offline and not tape:
-                        sent.append({**verdict,"state":"review_error","error":"MissingReviewRecording"})
-                        continue
-                    trace=path/"notice-traces"/entry.with_suffix(".jsonl").name
-                    trace.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
-                    with trace.open("a",encoding="utf-8") as stream:
-                        review=review_digest(path/"notice-evidence"/entry.stem,entry.stem,label,at,
-                                             {item["key"]:item},events,model,
-                                             lambda kind,data:write_record(stream,kind,data),recording=tape)
-                    verdict.update(trace=str(trace),review=review,deadline_override=override)
-                    if review["error"]:
-                        verdict["state"]="review_error"
-                        sent.append(verdict)
-                        continue
-                    assessment=review["assessments"].get(item["key"],{})
-                    verdict["state"]=assessment.get("state","unclear")
-                    if verdict["state"]=="required":
-                        tick=Incoming(id="notice-"+entry.stem,topic=topic,at=at,kind="tick",text="")
-                        draft=render_notice(item,"near" if override else "new",tick)
-                        proof=assessment["evidence"]["quote"]
-                        draft["text"]+=f"\n멈추는 일 · {assessment['consequence']}\n“{proof}”"
-                        verdict["notice"]=draft
+                    tick=Incoming(id="notice-"+entry.stem,topic=topic,at=at,kind="tick",text="")
+                    reason="near" if override else ("new" if item["updated"]==item["since"] else "changed")
+                    verdict.update(state="notified",deadline_override=override,notice=render_notice(item,reason,tick))
+                    if override:
+                        near_deadlines.add((item["key"],deadline))
             save(done,verdict)
             entry.unlink()
             sent.append(verdict)
     return sent
-
-
-def review_standing(root, at, model):
-    """Evaluate all open items for the daily list and retain the evidence receipts."""
-    from digest_review import review_digest
-    required = {}
-    defaults = {}
-    expired = {}
-    judgments = {}
-    shared = {}
-    for path in sorted((root/"jobs").glob("*")):
-        with locked(path):
-            current=items(path)
-            events=history(path,at)
-            topic=path.name
-            expired[topic]=[i["title"] for i in current.values() if i["status"]=="expired"]
-            waiting={k:v for k,v in current.items() if v["status"] in OPEN}
-            label=next((e.job_label for e in reversed(events) if e.job_label),topic)
-            directory=path/"daily-review"/at.astimezone(KST).date().isoformat()
-            directory.mkdir(mode=0o700,parents=True,exist_ok=True)
-            with (directory/"trace.jsonl").open("a",encoding="utf-8") as trace:
-                result=review_digest(directory/"files",directory.name,label,at,waiting,events,model,
-                                     lambda kind,data:write_record(trace,kind,data))
-            judgments[topic]=result
-            required[topic]=[]
-            defaults[topic]=[]
-            for key,assessment in result["assessments"].items():
-                item=waiting[key]
-                state=assessment["state"]
-                if state=="required":
-                    row={**item,"assessment":assessment}
-                    required[topic].append(row)
-                    subject=re.sub(r"[^\w]+","",assessment["shared_subject"].casefold())
-                    if subject:
-                        shared.setdefault(subject,[]).append((topic,row))
-                elif state=="default":
-                    defaults[topic].append(assessment)
-                elif state=="expired":
-                    expired[topic].append(item["title"])
-    for group in shared.values():
-        if len({topic for topic,_ in group})<2:
-            continue
-        first=min(group,key=lambda pair:datetime.fromisoformat(pair[1]["since"]))
-        for topic,item in group:
-            if (topic,item)!=first:
-                required[topic].remove(item)
-    return {"at":at.isoformat(),"jobs":required,"defaults":defaults,"expired":expired,"reviews":judgments}

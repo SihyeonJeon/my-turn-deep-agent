@@ -392,7 +392,7 @@ def commit(path,record):
     save(path/"receipts"/f"{event['id']}.json",record["result"])
 
 
-def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,trace=False,bootstrap=False):
+def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False):
     event.checked()
     path=root/"jobs"/event.topic
     started=time.monotonic()
@@ -513,7 +513,7 @@ def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
-    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="wait")
+    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="digest")
     sub=parser.add_subparsers(dest="mode",required=True)
     for name in ("live","recorded","events"):
         cmd=sub.add_parser(name)

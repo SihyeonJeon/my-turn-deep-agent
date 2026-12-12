@@ -184,7 +184,7 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="wait")
+    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="digest")
     parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
     parser.add_argument("--include-current",action="store_true")
     parser.add_argument("--seed-open",action="store_true")

@@ -58,3 +58,6 @@ wcmatch==13.0
 websockets==17.4
 xxhash==4.1.0
 zstandard==0.26.0
+aiosqlite==0.22.1
+langgraph-checkpoint-sqlite==3.2.0
+sqlite-vec==0.1.9

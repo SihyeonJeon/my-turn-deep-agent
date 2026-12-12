@@ -10,7 +10,8 @@ PATTERNS = {
     "card_number": r"(?<![A-Za-z0-9])(?:\d[ -]?){12,18}\d(?![A-Za-z0-9])",
     "one_time_code": r"(?i)(?:OTP|one[ -]time (?:code|password)|verification code|인증\s*(?:코드|번호)|일회용\s*(?:코드|번호)|보안\s*코드)\s*(?:(?:is|는|은|[:=])\s*)?\d{4,10}(?!\d)|^\s*\d{4,8}\s*$",
     "email": r"[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}",
-    "phone": r"(?<!\d)(?:\+82[ -]?)?0?1[016789][ -]?\d{3,4}[ -]?\d{4}(?!\d)",
+    "international_phone": r"(?<![\w])\+\d{1,3}[ -]+(?:\(\d{2,4}\)|\d{2,4})[ -]+\d{2,4}[ -]+\d{4}(?!\d)",
+    "phone": r"(?<![A-Za-z0-9])(?:\+82[ -]?)?0?1[016789][ -]?\d{3,4}[ -]?\d{4}(?![A-Za-z0-9])",
     "url": r"https?://[^\s<>\"'\])]+",
 }
 RULES = {kind: re.compile(pattern) for kind, pattern in PATTERNS.items()}

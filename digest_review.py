@@ -11,7 +11,7 @@ from langchain_core.tools import tool
 from langsmith import tracing_context
 from pydantic import BaseModel, Field
 
-from agent import make_model, message_input, usage
+from agent import Tape, fingerprint, make_model, message_input, usage
 from redact import assert_clean
 from task_ledger import KEY, KST, deadline_found, encode, save
 
@@ -48,7 +48,7 @@ class Batch(BaseModel):
     items: list[Assessment]
 
 
-def review_digest(directory: Path, event_id, job, at, standing, events, model_id, emit):
+def review_digest(directory: Path, event_id, job, at, standing, events, model_id, emit, recording=None):
     """Return checked dispositions for one timestamped job snapshot."""
     if not standing:
         return {"assessments": {}, "usage": {}, "error": None}
@@ -144,12 +144,13 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
         calls += 1
         tools = [t for t in request.tools if getattr(t,"name",None) in {"read_file","glob","write_todos","submit_digest"}]
         system = SystemMessage(content=PROMPT)
-        emit("model_input", {"messages":[message_input(system),*[message_input(m) for m in request.messages]],
+        messages=[message_input(system),*[message_input(m) for m in request.messages]]
+        emit("model_input", {"messages":messages,
                              "tools":[t.name for t in tools]})
         result = handler(request.override(system_message=system, tools=tools))
         for message in result.result:
             if isinstance(message, AIMessage):
-                frame = {"output":{k:getattr(message,k) for k in
+                frame = {"input_sha256":fingerprint(messages),"output":{k:getattr(message,k) for k in
                                     ("content","tool_calls","invalid_tool_calls","usage_metadata")}}
                 emit("model_output",frame)
                 frames.append(frame)
@@ -157,12 +158,21 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
 
     error = None
     try:
+        if recording:
+            if recording["review"]!=event_id:
+                raise ValueError("Recorded review differs.")
+            model_id=recording["model"]
+            client=Tape(frames=recording["frames"])
+        else:
+            client=make_model(model_id)
         with tracing_context(enabled=False):
-            agent = create_deep_agent(model=make_model(model_id), system_prompt=PROMPT,
+            agent = create_deep_agent(model=client, system_prompt=PROMPT,
                                       backend=FilesystemBackend(root_dir=directory, virtual_mode=True),
                                       tools=[submit_digest], middleware=[trace_model,trace_tool])
             task = f"Job {job}. Digest as of {at.isoformat()}. Review these keys: {', '.join(standing)}."
             agent.invoke({"messages":[("user",task)]},{"recursion_limit":24,"max_concurrency":1})
+        if recording and (client.index!=len(client.frames) or accepted!=recording["assessments"]):
+            raise ValueError("Recorded assessments differ.")
     except Exception as failure:
         error = type(failure).__name__
     if not submitted and not error:

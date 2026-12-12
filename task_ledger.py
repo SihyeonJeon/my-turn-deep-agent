@@ -575,6 +575,7 @@ def main():
         cmd.add_argument("--model",default=os.getenv("MODEL"))
         cmd.add_argument("--tapes",type=Path,default=Path("tapes-ledger"))
         cmd.add_argument("--cascade",action="store_true")
+        cmd.add_argument("--review-tapes",type=Path)
     sub.add_parser("list")
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
@@ -631,7 +632,8 @@ def main():
                          trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)
-            reviews=drain(opts.state,event.topic,event.at,opts.timing,opts.review_model)
+            reviews=drain(opts.state,event.topic,event.at,opts.timing,opts.review_model,
+                          tapes=opts.review_tapes,offline=opts.mode=="recorded" or (opts.mode=="events" and not (opts.model or opts.cascade)))
             result["notice_checks"]=reviews
             result["notices"]=[r["notice"] for r in reviews if "notice" in r]
             errors|=any(r["state"]=="review_error" for r in reviews)

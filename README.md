@@ -113,13 +113,13 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 `task_ledger.py`는 대회마다 작업 파일을 둡니다. 작업자 보고, 운영자 답변, 공지 저장본과 시간 이벤트를 읽으며 새 요청, 준비 완료, 기한 변경, 완료와 취소를 기록합니다. 새 요청과 상태 변화에만 알림을 기록합니다.
 
 ```sh
-.venv/bin/python task_ledger.py --timing wait events ledger-examples/
-.venv/bin/python task_ledger.py --state runs/another-ledger --timing digest events ledger-examples/
+.venv/bin/python task_ledger.py events ledger-examples/
+.venv/bin/python task_ledger.py --state runs/another-ledger events ledger-examples/
 .venv/bin/python task_ledger.py live ledger-examples/01-coming-up.json --model anthropic:claude-sonnet-5-5
 .venv/bin/python task_ledger.py list
 ```
 
-`--timing`은 준비 중인 일에 쓰입니다. `immediate`는 발견 즉시 알리고, 기본값 `digest`는 매일 19:00 KST 모아보기에서 보여 주고, `wait`는 준비가 끝날 때까지 기다립니다. 예제는 시작부터 파일을 재생합니다. 녹화 한 건만 재생할 때는 그 전에 필요한 이벤트를 동일한 상태 폴더에 입력하세요.
+알림은 기본 30분 뒤에 여전히 답을 기다리는 일을 다시 읽고 기록합니다. 그 사이 운영자가 해당 스레드에 쓴 기록이 있거나 일이 끝나면 넘어갑니다. 기한이 대기 시간 안에 닿으면 바로 읽습니다. `--timing 0`은 즉시 읽고, `--timing 19:00`은 하루 한 번 읽습니다. 시각은 한국 시간입니다. 이전 녹화는 녹화 당시의 입력과 알림으로 재생합니다.
 
 ```sh
 .venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/01-coming-up.json
@@ -133,9 +133,11 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 회신 검토는 로컬 체크포인트에서 재개됩니다. 승인과 수정은 발송함에만 반영됩니다. 참가 신청이나 본인 인증의 완료는 운영자 응답이나 별도 완료 이벤트에 따릅니다.
 
 ```sh
-.venv/bin/python live_ledger.py private-thread-settings.json private-live-output/
+.venv/bin/python live_ledger.py private-thread-settings.json private-live-output/ --daily-review
 ```
 
 T3 읽기 전용 모드는 알려진 스레드를 한 번 읽고 종료합니다. 새 대회는 저장된 현황이나 최근 메시지로 첫 목록을 채웁니다. 이때 과거 알림은 생략합니다. 연결된 대회는 `--seed-open`으로 현황 저장본을 추가할 수 있습니다. 출처 목록을 설정하면 인용된 페이지의 로컬 저장본을 첨부할 수 있습니다. 결과는 로컬의 `standing-list.md`, 일일 기록과 작업 파일에서 볼 수 있습니다.
 
 T3 CLI의 역할 표시는 작성자를 보증할 수 없습니다. 운영자의 답변을 검증했으면 `kind: operator`인 이벤트 JSON 배열을 `live_ledger.py --owner-events`에 전달하세요. 원래 답변 시각과 목록에 적용한 시각을 기록합니다.
+
+`--daily-review`는 남은 일마다 멈추는 일, 기한, 작업자 진행안을 보고와 대조한 목록을 만듭니다. 작성자를 검증한 글의 시각은 `--owner-activity`로 넘길 수 있습니다. 같은 대회에서 그 시각에 글이 있으면 대기 중인 알림을 건너뜁니다.

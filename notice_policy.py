@@ -47,7 +47,7 @@ def register(root, event, result):
                     save(entry,{"key":item["key"],"updated":item["updated"]})
 
 
-def drain(root, topic, at, timing, model):
+def drain(root, topic, at, timing, model, *, tapes=None, offline=False):
     """Review due revisions using the reports and verified replies available at the tick."""
     from digest_review import review_digest
     path=root/"jobs"/topic
@@ -79,12 +79,16 @@ def drain(root, topic, at, timing, model):
                 elif not override and any(start<=time<=due for time in verified_activity):
                     verdict["state"]="owner_active"
                 else:
+                    tape=load(tapes/entry.name) if tapes else None
+                    if offline and not tape:
+                        sent.append({**verdict,"state":"review_error","error":"MissingReviewRecording"})
+                        continue
                     trace=path/"notice-traces"/entry.with_suffix(".jsonl").name
                     trace.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
                     with trace.open("a",encoding="utf-8") as stream:
                         review=review_digest(path/"notice-evidence"/entry.stem,entry.stem,label,at,
                                              {item["key"]:item},events,model,
-                                             lambda kind,data:write_record(stream,kind,data))
+                                             lambda kind,data:write_record(stream,kind,data),recording=tape)
                     verdict.update(trace=str(trace),review=review,deadline_override=override)
                     if review["error"]:
                         verdict["state"]="review_error"

@@ -1,0 +1,53 @@
+{
+  "at": "2027-02-20T10:15:00+09:00",
+  "changes": [
+    {
+      "action": "발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다",
+      "blocker": null,
+      "closed_at": "2027-02-20T10:15:00+09:00",
+      "closed_by": {
+        "event": "15-receipt",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "The owner finished the final submission before the 16:00 cutoff."
+      },
+      "deadline": "2027-02-19T16:00:00+09:00",
+      "digest_at": null,
+      "key": "windmap-final-submit",
+      "kind": "submission",
+      "notices": [],
+      "original_source": {
+        "event": "14-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+      },
+      "ready": true,
+      "since": "2027-02-19T15:40:00+09:00",
+      "source": {
+        "event": "14-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+      },
+      "status": "done",
+      "title": "바람골 지도 최종본 인쇄소 최종 제출",
+      "updated": "2027-02-19T15:40:00+09:00"
+    }
+  ],
+  "event": "15-receipt",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "windmap",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 2752,
+      "calls": 1,
+      "estimated_usd": 0.0036591999999999996,
+      "input_tokens": 3249,
+      "output_tokens": 239,
+      "reported_calls": 1
+    }
+  }
+}

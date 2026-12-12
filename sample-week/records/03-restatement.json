@@ -1,0 +1,19 @@
+{
+  "at": "2027-02-15T09:13:00+09:00",
+  "changes": [],
+  "event": "03-restatement",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "starhall",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 6059,
+      "calls": 2,
+      "estimated_usd": 0.004485899999999999,
+      "input_tokens": 7154,
+      "output_tokens": 169,
+      "reported_calls": 2
+    }
+  }
+}

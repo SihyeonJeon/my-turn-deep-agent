@@ -1,0 +1,104 @@
+{
+  "event": "03-restatement",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "b4e80adf4019ba2f8f874b03cce541329c186f3af2e1dada865dfd3809568eff",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01JmxGMXru4MSBBDrjyJKR8h",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/history/02-worker.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/history/02-worker.txt"
+            },
+            "id": "toolu_01JmxGMXru4MSBBDrjyJKR8h",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3311,
+          "output_tokens": 58,
+          "total_tokens": 3369,
+          "input_token_details": {
+            "cache_read": 2752,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 555,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "de0e78a76c5e68539a523db386166adbc92058a2612c26b233cdcb03da3302d7",
+      "output": {
+        "content": [
+          {
+            "text": "Nothing changes: the choice is still pending.",
+            "type": "text"
+          },
+          {
+            "id": "toolu_01Les85VKjTMLyaMxRP5JhZ6",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다."
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다."
+            },
+            "id": "toolu_01Les85VKjTMLyaMxRP5JhZ6",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3843,
+          "output_tokens": 111,
+          "total_tokens": 3954,
+          "input_token_details": {
+            "cache_read": 3307,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 534,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [],
+    "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다.",
+    "uncertain": false
+  }
+}

@@ -10,6 +10,7 @@ from pathlib import Path
 
 from agent import fingerprint
 from live_dogfood import RELAY_HEADERS, RULES, append, saved_sources, thread_messages
+from ledger_view import standing_text
 from redact import screen
 from notice_policy import drain, register, timing_value
 from task_ledger import Incoming, SONNET, list_jobs, load, locked, run_event, save
@@ -34,44 +35,6 @@ def make_event(settings,thread,item,identity,now):
         text=screen(raw,counts)[:4400],source="작성자가 미확인된 T3 입력" if role=="user" else "T3 작업자 보고",
         rules=thread.get("rules",RULES),sources=sources,
     )
-
-
-def standing_text(snapshot, labels):
-    lines=[f"# {snapshot['at'][:10]} · 남은 일", ""]
-    found=False
-    for topic, tasks in snapshot["jobs"].items():
-        defaults=snapshot.get("defaults",{}).get(topic,[])
-        expired=snapshot.get("expired",{}).get(topic,[])
-        if not (tasks or defaults or expired):
-            continue
-        found=True
-        lines.extend([f"## {labels.get(topic,topic)}", ""])
-        for item in sorted(tasks,key=lambda x:(not x["ready"], x["deadline"] or "9999", x["since"])):
-            phase="" if item["ready"] else "준비 중 · "
-            due_time=datetime.fromisoformat(item["deadline"]).astimezone(KST) if item["deadline"] else None
-            due=f" · {due_time:%m/%d %H:%M} KST" if due_time else ""
-            lines.append(f"- **{phase}{item['title']}**{due}")
-            if item["action"]!=item["title"]:
-                lines.append(f"  {item['action']}")
-            if review:=item.get("assessment"):
-                for label,value,citation in (
-                    ("멈추는 일",review["consequence"],review["evidence"]),
-                    ("언제까지",review["by_when"],review["deadline_evidence"]),
-                    ("작업자 진행안",review["worker_default"],review["default_evidence"]),
-                ):
-                    lines.append(f"  - {label} · {value} · “{citation['quote']}”" if citation else f"  - {label} · 자료 없음")
-            else:
-                lines.append(f"  “{item['source']['quote']}”")
-        if defaults:
-            lines.extend(["","**말 없으면 이렇게 갑니다**",""])
-            for row in defaults:
-                lines.append(f"- {row['worker_default']} · {row['effective'] or '시각 미정'}")
-        if expired:
-            lines.extend(["",f"기한 지남 {len(expired)}건 · "+", ".join(expired)])
-        lines.append("")
-    if not found:
-        lines.append("남은 일 0건")
-    return "\n".join(lines)+"\n"
 
 
 def write_standing(output,state,stamp,timing,config):

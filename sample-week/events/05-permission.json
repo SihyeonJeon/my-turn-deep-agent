@@ -1,0 +1,9 @@
+{
+  "id": "05-permission",
+  "at": "2027-02-16T11:00:00+09:00",
+  "kind": "worker",
+  "text": "Map proof update. The river bend label now fits at 10 pt and the marker for the footbridge no longer overlaps the contour. The print shop has the line-work sample, but it has not received a distribution PDF. That PDF still uses one original photograph from the owner’s archive on the reverse side.\n\n지도에 실린 그 사진의 원본 사용을 승인해 주세요. 이 판본으로는 운영자 승인 전까지 배포를 시작할 수 없습니다. The request is only for the photograph on the reverse. The contour layer and accessible route captions are already in the proof.\n\nMeanwhile I’ll check the folds on the blank mock-up and update the quantities sheet.",
+  "topic": "windmap",
+  "job_label": "바람골 표지 지도",
+  "source": "가상 주간 기록"
+}

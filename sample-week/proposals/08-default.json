@@ -1,0 +1,56 @@
+{
+  "event": "08-default",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "a4a244d9e1f5014f668048ccaf37763d3bd80b2073cabe2cf0a82c1f09b6bd8f",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01D8wCaTt2tGE6Wr2vG1N17e",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "rationale": "작업자가 A안을 기본값으로 17:00에 export하겠다고 했고 B 선택은 선택 사항입니다. 소유자가 직접 처리할 결정, 인증, 결제, 최종 제출이 보고서에 없어 새 항목이 없습니다."
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "rationale": "작업자가 A안을 기본값으로 17:00에 export하겠다고 했고 B 선택은 선택 사항입니다. 소유자가 직접 처리할 결정, 인증, 결제, 최종 제출이 보고서에 없어 새 항목이 없습니다."
+            },
+            "id": "toolu_01D8wCaTt2tGE6Wr2vG1N17e",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3321,
+          "output_tokens": 146,
+          "total_tokens": 3467,
+          "input_token_details": {
+            "cache_read": 2752,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 565,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [],
+    "rationale": "작업자가 A안을 기본값으로 17:00에 export하겠다고 했고 B 선택은 선택 사항입니다. 소유자가 직접 처리할 결정, 인증, 결제, 최종 제출이 보고서에 없어 새 항목이 없습니다.",
+    "uncertain": false
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "at": "2027-02-16T11:00:00+09:00",
+  "changes": [
+    {
+      "action": "지도 뒷면에 실리는 소유자 아카이브 원본 사진의 사용을 승인할지 결정",
+      "blocker": "운영자 승인 전에는 배포 PDF 인쇄소 전달 및 배포 시작 불가",
+      "deadline": null,
+      "digest_at": null,
+      "key": "approve-reverse-photo-use",
+      "kind": "submission",
+      "notices": [],
+      "original_source": {
+        "event": "05-permission",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "지도에 실린 그 사진의 원본 사용을 승인해 주세요."
+      },
+      "ready": true,
+      "since": "2027-02-16T11:00:00+09:00",
+      "source": {
+        "event": "05-permission",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "지도에 실린 그 사진의 원본 사용을 승인해 주세요."
+      },
+      "status": "new",
+      "title": "지도 뒷면 원본 사진 사용 승인",
+      "updated": "2027-02-16T11:00:00+09:00"
+    }
+  ],
+  "event": "05-permission",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "windmap",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 3211,
+      "calls": 1,
+      "estimated_usd": 0.0035891,
+      "input_tokens": 3215,
+      "output_tokens": 326,
+      "reported_calls": 1
+    }
+  }
+}

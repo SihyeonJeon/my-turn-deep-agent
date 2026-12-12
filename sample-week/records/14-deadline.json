@@ -1,0 +1,70 @@
+{
+  "at": "2027-02-19T15:40:00+09:00",
+  "changes": [
+    {
+      "action": "발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다",
+      "blocker": null,
+      "deadline": "2027-02-19T16:00:00+09:00",
+      "digest_at": null,
+      "key": "windmap-final-submit",
+      "kind": "submission",
+      "notices": [],
+      "original_source": {
+        "event": "14-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+      },
+      "ready": true,
+      "since": "2027-02-19T15:40:00+09:00",
+      "source": {
+        "event": "14-deadline",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+      },
+      "status": "new",
+      "title": "바람골 지도 최종본 인쇄소 최종 제출",
+      "updated": "2027-02-19T15:40:00+09:00"
+    }
+  ],
+  "event": "14-deadline",
+  "notice_checks": [
+    {
+      "checked_at": "2027-02-19T15:40:00+09:00",
+      "deadline_override": true,
+      "key": "windmap-final-submit",
+      "notice": {
+        "at": "2027-02-19T15:40:00+09:00",
+        "deadline": "2027-02-19T16:00:00+09:00",
+        "event": "notice-17cfc26480972253335c4695",
+        "item": "windmap-final-submit",
+        "reason": "near",
+        "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
+      },
+      "state": "notified"
+    }
+  ],
+  "notices": [
+    {
+      "at": "2027-02-19T15:40:00+09:00",
+      "deadline": "2027-02-19T16:00:00+09:00",
+      "event": "notice-17cfc26480972253335c4695",
+      "item": "windmap-final-submit",
+      "reason": "near",
+      "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
+    }
+  ],
+  "state": "ok",
+  "topic": "windmap",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 6761,
+      "calls": 2,
+      "estimated_usd": 0.0088701,
+      "input_tokens": 8663,
+      "output_tokens": 439,
+      "reported_calls": 2
+    }
+  }
+}

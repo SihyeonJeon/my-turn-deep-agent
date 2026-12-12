@@ -1,0 +1,11 @@
+{
+  "at": "2027-02-17T15:40:00+09:00",
+  "changes": [],
+  "event": "12-quick-window",
+  "gate": "clock",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "paperforest",
+  "usage": {}
+}

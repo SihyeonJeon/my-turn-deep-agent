@@ -1,0 +1,9 @@
+{
+  "id": "15-receipt",
+  "at": "2027-02-20T10:15:00+09:00",
+  "kind": "worker",
+  "text": "Windmap production receipt. The printer moved the map PDF from Awaiting approval to Accepted yesterday. The owner finished the final submission before the 16:00 cutoff. The receipt covers the illustrated reverse, the new rest-stop marker and the usual print quantity. The afternoon copy arrived with today’s proof batch.\n\nThe only remaining steps are mine. I’ll compare the folds with the paper dummy and set aside three proofs for the volunteer table. There is no new owner decision on photos, layout or print quantity.",
+  "topic": "windmap",
+  "job_label": "바람골 표지 지도",
+  "source": "가상 주간 기록"
+}

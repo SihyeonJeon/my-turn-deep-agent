@@ -1,0 +1,46 @@
+{
+  "at": "2027-02-17T15:10:00+09:00",
+  "changes": [
+    {
+      "action": "두 표기 중 하나를 골라 작업자에게 알려 조판과 인쇄소 교정을 마치게 한다.",
+      "blocker": null,
+      "deadline": null,
+      "digest_at": null,
+      "key": "leaflet-booth-label",
+      "kind": "name",
+      "notices": [],
+      "original_source": {
+        "event": "10-quick-ask",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "부스 리플릿의 공개 표기는 ‘종이숲 청취실’과 ‘종이숲 기록실’ 중 하나를 운영자가 골라 주세요."
+      },
+      "ready": true,
+      "since": "2027-02-17T15:10:00+09:00",
+      "source": {
+        "event": "10-quick-ask",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "부스 리플릿의 공개 표기는 ‘종이숲 청취실’과 ‘종이숲 기록실’ 중 하나를 운영자가 골라 주세요."
+      },
+      "status": "new",
+      "title": "리플릿 공개 표기 선택: 종이숲 청취실 vs 종이숲 기록실",
+      "updated": "2027-02-17T15:10:00+09:00"
+    }
+  ],
+  "event": "10-quick-ask",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "paperforest",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 6117,
+      "calls": 2,
+      "estimated_usd": 0.0065357,
+      "input_tokens": 7174,
+      "output_tokens": 381,
+      "reported_calls": 2
+    }
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "at": "2027-02-21T11:00:00+09:00",
+  "changes": [
+    {
+      "action": "공개용 최종 파일의 공개 배포를 승인할지 결정",
+      "blocker": null,
+      "deadline": null,
+      "digest_at": null,
+      "key": "approve-public-release",
+      "kind": "policy",
+      "notices": [],
+      "original_source": {
+        "event": "17-review",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "공개용 최종 파일을 올려 둘 준비는 끝났습니다. 운영자가 공개를 승인해 주세요."
+      },
+      "ready": true,
+      "since": "2027-02-21T11:00:00+09:00",
+      "source": {
+        "event": "17-review",
+        "file": "/report.txt",
+        "label": "가상 주간 기록",
+        "quote": "공개용 최종 파일을 올려 둘 준비는 끝났습니다. 운영자가 공개를 승인해 주세요."
+      },
+      "status": "new",
+      "title": "종이숲 소리 기록 공개본 공개 승인",
+      "updated": "2027-02-21T11:00:00+09:00"
+    }
+  ],
+  "event": "17-review",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "paperforest",
+  "usage": {
+    "anthropic:claude-sonnet-5-5": {
+      "cached_input_tokens": 6179,
+      "calls": 2,
+      "estimated_usd": 0.009175899999999999,
+      "input_tokens": 8003,
+      "output_tokens": 491,
+      "reported_calls": 2
+    }
+  }
+}

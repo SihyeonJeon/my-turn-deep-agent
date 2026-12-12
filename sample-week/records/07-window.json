@@ -1,0 +1,11 @@
+{
+  "at": "2027-02-16T11:30:00+09:00",
+  "changes": [],
+  "event": "07-window",
+  "gate": "clock",
+  "notice_checks": [],
+  "notices": [],
+  "state": "ok",
+  "topic": "windmap",
+  "usage": {}
+}

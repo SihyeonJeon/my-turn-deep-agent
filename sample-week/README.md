@@ -1,48 +1,27 @@
-# An invented week
+# 가상 예제 실행과 회신 검토
 
-From February 15 to 21, 2027, three fictional jobs prepare an astronomy exhibit, a printed map, and a sound archive. The reports, jobs, and decisions were written for this sample.
-
-With the dependencies from the repository installed, run these commands from the repository root. Each invocation of the week uses a fresh local state directory.
+저장소 루트에서 실행합니다. [의존성 설치와 일주일 예제](../README.md)
 
 ```sh
 sample_state=$(mktemp -d)
-python task_ledger.py --state "$sample_state" recorded sample-week/events \
+.venv/bin/python task_ledger.py --state "$sample_state" recorded sample-week/events \
   --tapes sample-week/proposals
 ```
 
-Recorded mode replays the original model and file-tool decisions. It requires no keys or network. The sequence produces three local notices.
-
-| Event | Result |
-| --- | --- |
-| 01 to 03 | The exhibit's print approval enters the list. The identical reminder is silent. The assistant issues one notice after 30 minutes, with its source excerpt. |
-| 04 to 06 | The map worker retracts the photo request before 30 minutes. The item is dropped and stays silent. |
-| 07 to 08 | The sound worker states a default and proceeds without an owner decision. |
-| 09 | The owner selects A for the exhibit. The open item closes. |
-| 10 to 11 | The map filing is due in 20 minutes, so the notice goes out immediately to the local record. The receipt closes the item. |
-| 12 to 13 | The sound archive is ready for approval and remains open for the review below. |
-
-Open the durable approval from the recorded state.
+마지막에 남은 종이숲 공개 승인 항목을 열어 검토를 시작합니다.
 
 ```sh
-python task_ledger.py --state "$sample_state" review-item paperforest approve-final-file-release
+.venv/bin/python task_ledger.py --state "$sample_state" review-item paperforest approve-public-release
 ```
 
-Copy the printed `run` value into `sample_review`. Run one of these commands in a separate process. To try another route, replay into a fresh directory and open a new review. The three checked-in review records show the same checkpoint resumed each way.
+출력의 `run` 값을 `sample_review`에 넣고 아래 세 명령 중 하나를 실행합니다. 다른 응답도 재생하려면 새 상태 폴더에서 주간 예제를 실행하고 검토를 다시 엽니다.
 
 ```sh
-python task_ledger.py --state "$sample_state" review "$sample_review" approve
-python task_ledger.py --state "$sample_state" review "$sample_review" edit --text-file sample-week/edit.txt
-python task_ledger.py --state "$sample_state" review "$sample_review" reject
+.venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" approve
+.venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" edit --text-file sample-week/edit.txt
+.venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" reject
 ```
 
-Approval and edit write the assistant's reviewed draft to a local outbox. Rejection drops the item and writes a review receipt. The week includes no external delivery.
+승인과 수정은 로컬 발송함에 한 건을 남기고, 거절은 항목을 닫습니다. 별도 프로세스의 검토 명령이 저장한 체크포인트를 재개합니다. 라이브 실행의 경우 남은 항목의 키는 `task_ledger.py --state "$sample_state" list`에서 살펴볼 수 있습니다.
 
-To run fresh inference, supply your own `ANTHROPIC_API_KEY` through the environment and use a new state directory. The recorded review key above belongs to the recorded run. Use the open item key printed by your live run for its review.
-
-```sh
-sample_live=$(mktemp -d)
-python task_ledger.py --state "$sample_live" live sample-week/events
-python task_ledger.py --state "$sample_live" list
-```
-
-The `records/` directory contains 13 event receipts and three durable review traces. The model recordings under `proposals/` retain the file-tool calls used for offline playback.
+[실행 기록](records/)에는 18개 입력의 결과과 승인·수정·거절 추적 3개가 있습니다. [녹화 응답](proposals/)은 재생에 필요한 모델 메시지와 파일 도구 호출을 담습니다.

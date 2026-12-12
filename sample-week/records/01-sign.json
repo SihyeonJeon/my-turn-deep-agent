@@ -2,18 +2,18 @@
   "at": "2027-02-15T09:00:00+09:00",
   "changes": [
     {
-      "action": "안내판 최종 문안 A안 또는 B안을 선택해 확정",
-      "blocker": null,
+      "action": "입구 표지 문안 A안 또는 B안 중 하나를 확정",
+      "blocker": "확정 전에는 인쇄소에 원본을 넘길 수 없음",
       "deadline": null,
       "digest_at": null,
-      "key": "entrance-sign-copy-choice",
+      "key": "entrance-sign-final-copy",
       "kind": "design",
       "notices": [],
       "original_source": {
         "event": "01-sign",
         "file": "/report.txt",
         "label": "가상 주간 기록",
-        "quote": "운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다."
+        "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요."
       },
       "ready": true,
       "since": "2027-02-15T09:00:00+09:00",
@@ -21,10 +21,10 @@
         "event": "01-sign",
         "file": "/report.txt",
         "label": "가상 주간 기록",
-        "quote": "운영자가 A안 또는 B안을 선택해야 인쇄소에 원본을 넘길 수 있습니다."
+        "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요."
       },
       "status": "new",
-      "title": "입구 안내판 최종 문안 A안/B안 선택",
+      "title": "입구 표지 최종 문안 A/B안 확정",
       "updated": "2027-02-15T09:00:00+09:00"
     }
   ],
@@ -35,11 +35,11 @@
   "topic": "starhall",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 0,
+      "cached_input_tokens": 2752,
       "calls": 1,
-      "estimated_usd": 0.009146,
-      "input_tokens": 3083,
-      "output_tokens": 298,
+      "estimated_usd": 0.004651199999999999,
+      "input_tokens": 3415,
+      "output_tokens": 305,
       "reported_calls": 1
     }
   }

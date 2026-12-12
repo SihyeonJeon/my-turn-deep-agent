@@ -1,0 +1,90 @@
+{
+  "event": "15-receipt",
+  "ledger_version": 2,
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "4d38df09c7c7b5e4fa8ee412aa85b78e8de5de451bb878086426cfec71424466",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_015rSzusu61ZL9zw6qvPTjSe",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "changes": [
+                {
+                  "key": "windmap-final-submit",
+                  "kind": "submission",
+                  "op": "done",
+                  "quote": "The owner finished the final submission before the 16:00 cutoff.",
+                  "file": "/report.txt",
+                  "material": true
+                }
+              ],
+              "rationale": "보고서에 인쇄소가 PDF를 승인 대기에서 승인됨으로 바꾸었고 운영자가 마감 전에 최종 제출을 마쳤다고 나와 있어 해당 항목을 닫습니다. 남은 일은 작업자가 맡습니다."
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "changes": [
+                {
+                  "key": "windmap-final-submit",
+                  "kind": "submission",
+                  "op": "done",
+                  "quote": "The owner finished the final submission before the 16:00 cutoff.",
+                  "file": "/report.txt",
+                  "material": true
+                }
+              ],
+              "rationale": "보고서에 인쇄소가 PDF를 승인 대기에서 승인됨으로 바꾸었고 운영자가 마감 전에 최종 제출을 마쳤다고 나와 있어 해당 항목을 닫습니다. 남은 일은 작업자가 맡습니다."
+            },
+            "id": "toolu_015rSzusu61ZL9zw6qvPTjSe",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3249,
+          "output_tokens": 239,
+          "total_tokens": 3488,
+          "input_token_details": {
+            "cache_read": 2752,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 493,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "proposal": {
+    "changes": [
+      {
+        "key": "windmap-final-submit",
+        "kind": "submission",
+        "op": "done",
+        "title": "",
+        "action": "",
+        "readiness": null,
+        "deadline": null,
+        "blocker": null,
+        "material": true,
+        "file": "/report.txt",
+        "quote": "The owner finished the final submission before the 16:00 cutoff."
+      }
+    ],
+    "rationale": "보고서에 인쇄소가 PDF를 승인 대기에서 승인됨으로 바꾸었고 운영자가 마감 전에 최종 제출을 마쳤다고 나와 있어 해당 항목을 닫습니다. 남은 일은 작업자가 맡습니다.",
+    "uncertain": false
+  }
+}

@@ -587,6 +587,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
     from notice_policy import drain, register, timing_value
+    from ledger_view import event_line, excerpt, standing_text
+    from slack_intake import SlackReport, render_unassigned, route_report
     parser.add_argument("--timing",type=timing_value,default="30")
     sub=parser.add_subparsers(dest="mode",required=True)
     for name in ("live","recorded","events"):
@@ -595,6 +597,7 @@ def main():
         cmd.add_argument("--model",default=os.getenv("MODEL"))
         cmd.add_argument("--tapes",type=Path,default=Path("tapes-ledger"))
         cmd.add_argument("--cascade",action="store_true")
+        cmd.add_argument("--json",action="store_true",help="Print JSON Lines instead of the reading view.")
     sub.add_parser("list")
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
@@ -633,11 +636,37 @@ def main():
                 save(path,item)
         print(encode(result));return 0
     paths=sorted(opts.input.glob("*.json")) if opts.input.is_dir() else [opts.input]
-    packets=sorted(((Incoming.model_validate_json(p.read_text()),p) for p in paths),
-                   key=lambda entry:entry[0].at)
+    packets=[]
+    for path in paths:
+        data=json.loads(path.read_text())
+        event=(SlackReport if data.get("kind")=="slack_report" else Incoming).model_validate(data)
+        if event.at.utcoffset() is None:
+            parser.error(f"Time zone required in {path.name}.")
+        packets.append((event,path))
+    packets.sort(key=lambda entry:entry[0].at)
+    json_view=opts.json or opts.mode=="events"
+    labels={}
+    unassigned_path=opts.state/"unassigned-slack"
     errors=False
     legacy_stream=False
     for event,path in packets:
+        if isinstance(event,SlackReport):
+            assert_clean(event.text)
+            # The file runner has no linked Slack threads. Keep this source
+            # outside the job ledger, using the same route as captured Slack.
+            topic,tag=route_report(event.thread_id,event.text,{})
+            report={**event.model_dump(mode="json"),"topic":topic,"unassigned_tag":tag}
+            trace=unassigned_path/f"{event.id}.json"
+            save(trace,report)
+            if json_view:
+                print(encode({"event":event.id,"at":report["at"],"topic":topic,"state":"unassigned","trace":str(trace),
+                              "gate":"unassigned","unassigned_tag":tag,"notices":[],"changes":[]}),flush=True)
+            else:
+                detail=excerpt(event.text.lstrip().removeprefix(tag))
+                print(f"{event.at.astimezone(KST):%m/%d %H:%M} · {tag} · {detail} → 배정 보류",flush=True)
+            continue
+        if event.job_label:
+            labels[event.topic]=event.job_label
         model=opts.model or (HAIKU if opts.cascade else SONNET)
         tape=None
         if opts.mode=="recorded" or opts.mode=="events" and not (opts.model or opts.cascade):
@@ -655,7 +684,18 @@ def main():
             result["notice_checks"]=checks
             result["notices"]=[r["notice"] for r in checks if "notice" in r]
         errors|=result["state"]=="error"
-        print(encode(result),flush=True)
+        if json_view:
+            print(encode(result),flush=True)
+        else:
+            print(event_line(event,result,opts.timing),flush=True)
+            for notice in result["notices"]:
+                print(notice["text"],flush=True)
+    if not json_view and packets:
+        snapshot={"at":packets[-1][0].at.astimezone(KST).isoformat(),"jobs":list_jobs(opts.state)}
+        print("\n"+standing_text(snapshot,labels,markdown=False),end="")
+        unassigned=[load(path) for path in sorted(unassigned_path.glob("*.json"))]
+        if unassigned:
+            print("\n"+render_unassigned(unassigned,markdown=False),end="")
     return int(errors)
 
 

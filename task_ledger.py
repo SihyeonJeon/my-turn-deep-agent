@@ -52,7 +52,7 @@ class Incoming(BaseModel):
     id: str = Field(pattern=KEY)
     topic: str = Field(pattern=KEY)
     at: datetime
-    kind: Literal["worker", "operator", "page", "tick"]
+    kind: Literal["worker", "operator", "page", "snapshot", "tick"]
     text: str = Field(max_length=4500)
     source: str = Field(default="이벤트", max_length=150)
     rules: str = Field(default="위임한 조사와 개발은 작업자가 맡는다. 본인 인증, 결제, 미위임 공개 발송과 최종 제출에는 운영자가 관여한다.", max_length=2000)
@@ -304,7 +304,7 @@ def candidate_key(item,standing):
     return item.key
 
 
-def apply(standing,proposal,event,timing):
+def apply(standing,proposal,event,timing,notify=True):
     modified={}
     output=[]
     for change in proposal.changes:
@@ -328,7 +328,7 @@ def apply(standing,proposal,event,timing):
                   "original_source":source,"deadline":change.deadline.isoformat() if change.deadline else None,
                   "blocker":change.blocker,"notices":[],"digest_at":None}
             standing[key]=item
-            notice=place_notice(item,event,timing,"new")
+            notice=place_notice(item,event,timing,"new") if notify else None
         elif item["status"] not in OPEN:
             continue
         else:
@@ -343,7 +343,7 @@ def apply(standing,proposal,event,timing):
             item.update(status="changed",ready=ready,deadline=due,blocker=blocker,
                         title=change.title or item["title"],action=change.action or item["action"],
                         updated=event.at.isoformat(),source=source)
-            notice=place_notice(item,event,timing,"changed")
+            notice=place_notice(item,event,timing,"changed") if notify else None
         modified[key]=item
         if notice:
             output.append(notice)
@@ -382,7 +382,7 @@ def commit(path,record):
     save(path/"receipts"/f"{event['id']}.json",record["result"])
 
 
-def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,trace=False):
+def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,trace=False,bootstrap=False):
     event.checked()
     path=root/"jobs"/event.topic
     started=time.monotonic()
@@ -401,6 +401,8 @@ def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,tr
         trace_path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
         result={"event":event.id,"topic":event.topic,"at":event.at.isoformat(),"trace":str(trace_path),
                 "state":"ok","usage":{},"notices":[]}
+        if bootstrap:
+            result["bootstrap"]=True
         frames=[]
         with trace_path.open("a",encoding="utf-8") as log:
             def emit(tag,data):
@@ -451,7 +453,7 @@ def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,tr
                             emit("escalation","uncertain_evidence")
                             plan=infer(SONNET,None)
                     emit("proposal",plan.model_dump(mode="json"))
-                    changed,outgoing=apply(standing,plan,event,timing)
+                    changed,outgoing=apply(standing,plan,event,timing,notify=not bootstrap)
                 result.update(changes=list(changed.values()),notices=outgoing)
             except Exception as error:
                 result.update(state="error",error=type(error).__name__)

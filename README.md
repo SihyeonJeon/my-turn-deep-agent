@@ -134,4 +134,4 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 .venv/bin/python live_ledger.py private-thread-settings.json private-live-output/ --timing wait
 ```
 
-T3 읽기 전용 모드는 알려진 스레드를 한 번 읽고 종료합니다. 첫 실행은 읽기 위치를 기록합니다. 출처 목록을 설정하면 인용된 페이지의 로컬 저장본을 첨부할 수 있습니다. 결과는 로컬의 `standing-list.md`, 일일 기록과 작업 파일에서 볼 수 있습니다.
+T3 읽기 전용 모드는 알려진 스레드를 한 번 읽고 종료합니다. 새 대회는 저장된 현황이나 최근 메시지로 첫 목록을 채웁니다. 이때 과거 알림은 생략합니다. 연결된 대회는 `--seed-open`으로 현황 저장본을 추가할 수 있습니다. 출처 목록을 설정하면 인용된 페이지의 로컬 저장본을 첨부할 수 있습니다. 결과는 로컬의 `standing-list.md`, 일일 기록과 작업 파일에서 볼 수 있습니다.

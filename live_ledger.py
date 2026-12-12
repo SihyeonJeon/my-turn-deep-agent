@@ -66,7 +66,48 @@ def write_standing(output,state,stamp,timing,config):
     return snapshot
 
 
-def run(config,output,timing,model,include_current=False,limit=1000):
+def snapshot_event(thread,stamp,aliases):
+    entries=thread.get("bootstrap_sources",[])
+    if not entries:
+        return None
+    counts=Counter()
+    captured=saved_sources("snapshot",entries,counts)
+    if not captured:
+        return None
+    excerpt="\n\n".join(doc.text for doc in captured.values())
+    for alias in aliases:
+        excerpt=re.sub(re.escape(alias),"[operator]",excerpt,flags=re.I)
+    excerpt=screen(excerpt,counts)[:4100]
+    return Incoming(
+        id="seed-"+fingerprint([thread["topic"],excerpt])[:28],topic=thread["topic"],
+        at=stamp,kind="snapshot",source="기존 업무 기록",
+        text="초기 목록 작성용 현재 업무 기록입니다. 선택 사항은 준비 중으로 두세요.\n"+excerpt,
+        rules=thread.get("rules",RULES),
+    )
+
+
+def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
+    snapshot=snapshot_event(thread,stamp,config.get("private_aliases",[]))
+    if snapshot:
+        seeds=[snapshot]
+    elif from_tail:
+        # The T3 CLI provides row order but no per-message times.
+        tail=rows[-thread.get("bootstrap_tail",12):]
+        seeds=[event for n,row in enumerate(tail) if (event:=make_event(
+            config,thread,row,f"bootstrap-{fingerprint(row)}-{n}",stamp+timedelta(microseconds=n)
+        )) is not None]
+    else:
+        seeds=[]
+    failures=0
+    for event in seeds:
+        result=run_event(state,event,model,timing=timing,bootstrap=True)
+        append(daily,{"kind":"bootstrap_event","topic":thread["topic"],"input_kind":event.kind,
+                      "result":result})
+        failures+=result["state"]=="error"
+    return len(seeds),failures
+
+
+def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -87,6 +128,14 @@ def run(config,output,timing,model,include_current=False,limit=1000):
         committed=[]
         count=0
         baseline=tid not in old and not include_current
+        if baseline or seed_open:
+            seeded, failures=seed_topic(thread,rows,config,state,stamp,timing,model,daily,
+                                        from_tail=baseline)
+            errors+=failures
+            if failures and baseline:
+                continue
+        else:
+            seeded=0
         for item in rows:
             key=fingerprint([item.get("runId"),item.get("role"),item.get("text")])
             versions[key]+=1
@@ -124,10 +173,11 @@ def main():
     parser.add_argument("--timing",choices=["immediate","digest","wait"],default="wait")
     parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
     parser.add_argument("--include-current",action="store_true")
+    parser.add_argument("--seed-open",action="store_true")
     parser.add_argument("--limit",type=int,default=1000)
     args=parser.parse_args()
     return run(json.loads(args.config.read_text()),args.output,args.timing,args.model,
-               include_current=args.include_current,limit=args.limit)
+               include_current=args.include_current,limit=args.limit,seed_open=args.seed_open)
 
 
 if __name__=="__main__":

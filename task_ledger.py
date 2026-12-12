@@ -405,7 +405,7 @@ def apply(standing,proposal,event,timing,notify=True,legacy=False):
     return modified,output
 
 
-def clock(standing,event,timing,legacy=False):
+def clock(standing,event,timing,legacy=False,notify=True):
     bumped={}
     notices=[]
     for key,item in standing.items():
@@ -415,6 +415,8 @@ def clock(standing,event,timing,legacy=False):
         if not legacy and due is not None and due<event.at:
             item.update(status="expired",closed_at=event.at.isoformat(),digest_at=None)
             bumped[key]=item
+            continue
+        if not notify:
             continue
         near=due is not None and timedelta(0)<=due-event.at<=NEAR
         last_digest=datetime.fromisoformat(item["digest_at"]) if item["digest_at"] else None
@@ -441,7 +443,7 @@ def commit(path,record):
     save(path/"receipts"/f"{event['id']}.json",record["result"])
 
 
-def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False):
+def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False,buffered=False):
     event.checked()
     legacy=bool(tape and not tape.get("ledger_version"))
     path=root/"jobs"/event.topic
@@ -472,7 +474,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
             emit("event",event_data)
             try:
                 if event.kind=="tick":
-                    changed,outgoing=clock(standing,event,timing,legacy=legacy)
+                    changed,outgoing=clock(standing,event,timing,legacy=legacy,notify=not buffered)
                     result["gate"]="clock"
                 elif event.kind=="reference":
                     result["gate"]="unverified_source_role"
@@ -516,7 +518,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                             emit("escalation","uncertain_evidence")
                             plan=infer(SONNET,None)
                     emit("proposal",plan.model_dump(mode="json"))
-                    changed,outgoing=apply(standing,plan,event,timing,notify=not bootstrap,legacy=legacy)
+                    changed,outgoing=apply(standing,plan,event,timing,notify=not (bootstrap or buffered),legacy=legacy)
                 result.update(changes=list(changed.values()),notices=outgoing)
             except Exception as error:
                 result.update(state="error",error=type(error).__name__)
@@ -563,7 +565,9 @@ def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
-    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="digest")
+    from notice_policy import drain, register, timing_value
+    parser.add_argument("--timing",type=timing_value,default="30")
+    parser.add_argument("--review-model",default=HAIKU)
     sub=parser.add_subparsers(dest="mode",required=True)
     for name in ("live","recorded","events"):
         cmd=sub.add_parser(name)
@@ -612,6 +616,7 @@ def main():
     packets=sorted(((Incoming.model_validate_json(p.read_text()),p) for p in paths),
                    key=lambda entry:entry[0].at)
     errors=False
+    legacy_stream=False
     for event,path in packets:
         model=opts.model or (HAIKU if opts.cascade else SONNET)
         tape=None
@@ -620,8 +625,16 @@ def main():
             if tape is None and event.kind not in {"tick"}:
                 # Gate-only recordings have an empty proposal file.
                 parser.error(f"Missing recording for {path.name}")
-        result=run_event(opts.state,event,model,timing=opts.timing,tape=tape,cascade=opts.cascade,
-                         trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded")
+        if tape:
+            legacy_stream=not tape.get("ledger_version")
+        result=run_event(opts.state,event,model,timing="digest" if legacy_stream else "wait",tape=tape,cascade=opts.cascade,
+                         trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
+        if not legacy_stream and result["state"]=="ok":
+            register(opts.state,event,result)
+            reviews=drain(opts.state,event.topic,event.at,opts.timing,opts.review_model)
+            result["notice_checks"]=reviews
+            result["notices"]=[r["notice"] for r in reviews if "notice" in r]
+            errors|=any(r["state"]=="review_error" for r in reviews)
         errors|=result["state"]=="error"
         print(encode(result),flush=True)
     return int(errors)

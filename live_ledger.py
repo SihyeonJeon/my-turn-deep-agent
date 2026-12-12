@@ -11,7 +11,8 @@ from pathlib import Path
 from agent import fingerprint
 from live_dogfood import RELAY_HEADERS, RULES, append, saved_sources, thread_messages
 from redact import screen
-from task_ledger import Incoming, SONNET, list_jobs, run_event, save
+from notice_policy import drain, register, review_standing, timing_value
+from task_ledger import HAIKU, Incoming, SONNET, list_jobs, load, locked, run_event, save
 
 KST=timezone(timedelta(hours=9))
 
@@ -39,7 +40,9 @@ def standing_text(snapshot, labels):
     lines=[f"# {snapshot['at'][:10]} · 남은 일", ""]
     found=False
     for topic, tasks in snapshot["jobs"].items():
-        if not tasks:
+        defaults=snapshot.get("defaults",{}).get(topic,[])
+        expired=snapshot.get("expired",{}).get(topic,[])
+        if not (tasks or defaults or expired):
             continue
         found=True
         lines.extend([f"## {labels.get(topic,topic)}", ""])
@@ -50,15 +53,30 @@ def standing_text(snapshot, labels):
             lines.append(f"- **{phase}{item['title']}**{due}")
             if item["action"]!=item["title"]:
                 lines.append(f"  {item['action']}")
-            lines.append(f"  “{item['source']['quote']}”")
+            if review:=item.get("assessment"):
+                for label,value,citation in (
+                    ("멈추는 일",review["consequence"],review["evidence"]),
+                    ("언제까지",review["by_when"],review["deadline_evidence"]),
+                    ("작업자 진행안",review["worker_default"],review["default_evidence"]),
+                ):
+                    lines.append(f"  - {label} · {value} · “{citation['quote']}”" if citation else f"  - {label} · 자료 없음")
+            else:
+                lines.append(f"  “{item['source']['quote']}”")
+        if defaults:
+            lines.extend(["","**말 없으면 이렇게 갑니다**",""])
+            for row in defaults:
+                lines.append(f"- {row['worker_default']} · {row['effective'] or '시각 미정'}")
+        if expired:
+            lines.extend(["",f"기한 지남 {len(expired)}건 · "+", ".join(expired)])
         lines.append("")
     if not found:
         lines.append("남은 일 0건")
     return "\n".join(lines)+"\n"
 
 
-def write_standing(output,state,stamp,timing,config):
-    snapshot={"at":stamp.isoformat(),"timing":timing,"jobs":list_jobs(state)}
+def write_standing(output,state,stamp,timing,config,reviewed=None):
+    snapshot=reviewed or {"at":stamp.isoformat(),"jobs":list_jobs(state)}
+    snapshot["timing"]=timing
     save(output/"standing-list.json",snapshot)
     save(output/f"standing-list-{stamp.date()}.json",snapshot)
     labels={t["topic"]:t["label"] for t in config["threads"] if "label" in t}
@@ -101,14 +119,14 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
         seeds=[]
     failures=0
     for event in seeds:
-        result=run_event(state,event,model,timing=timing,bootstrap=True)
+        result=run_event(state,event,model,timing="wait",bootstrap=True,buffered=True)
         append(daily,{"kind":"bootstrap_event","topic":thread["topic"],"input_kind":event.kind,
                       "result":result})
         failures+=result["state"]=="error"
     return len(seeds),failures
 
 
-def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=()):
+def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=(),owner_activity=None,daily_review=False,review_model=HAIKU):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -124,6 +142,15 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
             append(daily,{"kind":"intake_error","topic":thread["topic"],"error":type(error).__name__})
             errors+=1
             continue
+        if owner_activity and thread["topic"] in owner_activity:
+            job=state/"jobs"/thread["topic"]
+            with locked(job):
+                path=job/"owner-activity.json"
+                supplied=[datetime.fromisoformat(value) for value in owner_activity[thread["topic"]]]
+                if any(t.utcoffset() is None for t in supplied):
+                    raise ValueError("Verified activity needs a time zone.")
+                prior=[datetime.fromisoformat(value) for value in load(path,[])]
+                save(path,[t.isoformat() for t in sorted(set(prior+supplied)) if t<=stamp])
         seen=set(old.get(tid,[]))
         versions=Counter()
         committed=[]
@@ -146,7 +173,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 "job_label":thread.get("label",""),
                 "text":f"기록된 답변의 시각: {original.at.isoformat()}\n"+original.text[:4200],
             })
-            result=run_event(state,event,model,timing=timing)
+            result=run_event(state,event,model,timing="wait",buffered=True)
             append(daily,{"kind":"verified_operator_event","topic":thread["topic"],
                           "original_at":original.at.isoformat(),"result":result})
             errors+=result["state"]=="error"
@@ -159,22 +186,31 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 continue
             event=make_event(config,thread,item,identity,stamp+timedelta(microseconds=count))
             if event:
-                result=run_event(state,event,model,timing=timing)
+                result=run_event(state,event,model,timing="wait",buffered=True)
                 append(daily,{"kind":"transition","event_kind":event.kind,"topic":event.topic,
                               "observed_at":stamp.isoformat(),"result":result})
                 if result["state"]=="error":
                     errors+=1
                     continue
+                register(state,event,result)
                 count+=1
             committed.append(identity)
-        tick=Incoming(id=f"tick-{stamp:%Y%m%d-%H%M}",topic=thread["topic"],at=stamp+timedelta(microseconds=count),kind="tick",text="")
-        result=run_event(state,tick,model,timing=timing)
+        tick_at=datetime.now(KST)
+        tick=Incoming(id=f"tick-{tick_at:%Y%m%d-%H%M%S%f}",topic=thread["topic"],at=tick_at,kind="tick",text="")
+        result=run_event(state,tick,model,timing="wait",buffered=True)
+        for verdict in drain(state,thread["topic"],tick_at,timing,review_model):
+            append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
+            errors+=verdict["state"]=="review_error"
         append(daily,{"kind":"tick","topic":thread["topic"],"result":result})
         append(daily,{"kind":"intake","topic":thread["topic"],"read":len(rows),"processed":count,
                       "cursor_only":baseline,"read_limit_hit":len(rows)>=limit})
         old[tid]=list(dict.fromkeys([*old.get(tid,[]),*committed]))[-2500:]
         save(cursor,old)
-    write_standing(output,state,stamp,timing,config)
+    reviewed=review_standing(state,datetime.now(KST),review_model) if daily_review and not errors else None
+    if reviewed:
+        errors+=sum(bool(r["error"]) for r in reviewed["reviews"].values())
+    if not daily_review or reviewed:
+        write_standing(output,state,stamp,timing,config,reviewed)
     print(daily)
     return bool(errors)
 
@@ -184,11 +220,14 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="digest")
+    parser.add_argument("--timing",type=timing_value,default="30")
+    parser.add_argument("--daily-review",action="store_true")
     parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
     parser.add_argument("--include-current",action="store_true")
     parser.add_argument("--seed-open",action="store_true")
     parser.add_argument("--owner-events",type=Path)
+    parser.add_argument("--owner-activity",type=Path)
+    parser.add_argument("--review-model",default=HAIKU)
     parser.add_argument("--limit",type=int,default=1000)
     args=parser.parse_args()
     verified=[]

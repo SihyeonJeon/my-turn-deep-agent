@@ -28,8 +28,9 @@ def make_event(settings,thread,item,identity,now):
         counts["alias"]+=n
     return Incoming(
         id=fingerprint([thread["thread"],identity])[:32],topic=thread["topic"],at=now,
-        kind="operator" if role=="user" else "worker",
-        text=screen(raw,counts)[:4400],source="T3 사용자 입력" if role=="user" else "T3 작업자 보고",
+        kind="reference" if role=="user" else "worker",
+        job_label=thread.get("label",""),
+        text=screen(raw,counts)[:4400],source="작성자가 미확인된 T3 입력" if role=="user" else "T3 작업자 보고",
         rules=thread.get("rules",RULES),sources=sources,
     )
 
@@ -80,7 +81,7 @@ def snapshot_event(thread,stamp,aliases):
     excerpt=screen(excerpt,counts)[:4100]
     return Incoming(
         id="seed-"+fingerprint([thread["topic"],excerpt])[:28],topic=thread["topic"],
-        at=stamp,kind="snapshot",source="기존 업무 기록",
+        at=stamp,kind="snapshot",source="기존 업무 기록",job_label=thread.get("label",""),
         text="초기 목록 작성용 현재 업무 기록입니다. 선택 사항은 준비 중으로 두세요.\n"+excerpt,
         rules=thread.get("rules",RULES),
     )

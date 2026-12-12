@@ -52,7 +52,8 @@ class Incoming(BaseModel):
     id: str = Field(pattern=KEY)
     topic: str = Field(pattern=KEY)
     at: datetime
-    kind: Literal["worker", "operator", "page", "snapshot", "tick"]
+    kind: Literal["worker", "operator", "reference", "page", "snapshot", "tick"]
+    job_label: str = Field(default="", max_length=130)
     text: str = Field(max_length=4500)
     source: str = Field(default="이벤트", max_length=150)
     rules: str = Field(default="위임한 조사와 개발은 작업자가 맡는다. 본인 인증, 결제, 미위임 공개 발송과 최종 제출에는 운영자가 관여한다.", max_length=2000)
@@ -61,7 +62,7 @@ class Incoming(BaseModel):
     def checked(self):
         if self.at.utcoffset() is None:
             raise ValueError("Time zone required.")
-        assert_clean({"text":self.text,"rules":self.rules,"sources":
+        assert_clean({"text":self.text,"rules":self.rules,"job_label":self.job_label,"sources":
                       {k:v.model_dump() for k,v in self.sources.items()}})
         return self
 
@@ -142,11 +143,13 @@ def files_for(root,path,run,event,standing):
     for item in standing.values():
         if item["status"] in OPEN:
             files[f"/items/{item['key']}.json"]=json.dumps(item,ensure_ascii=False,indent=1)[:5000]
-    prior=sorted((path/"events").glob("*.json"),key=lambda f:f.name,reverse=True)[:16]
+    prior=sorted((path/"events").glob("*.json"),key=lambda f:f.name,reverse=True)[:24 if event.job_label else 16]
     words=terms(event.text)
     hits=[]
     for f in prior:
         row=load(f)
+        if row["kind"] in {"tick", "reference"}:
+            continue
         tokens=terms(row["text"])
         score=len(words & tokens)/max(1,len(words | tokens))
         if score>0 or row["kind"]=="operator":
@@ -183,6 +186,10 @@ def propose(root,path,run,event,standing,model,emit,trace):
     envelope=f"{event.kind} · {event.at.isoformat()}\nRules: {event.rules}\nOpen items:\n"+(
         "\n".join(rows) if rows else "none") + f"\nAvailable evidence: {', '.join(manifest)}\nReport:\n{event.text}"
 
+    if event.job_label:
+        envelope=(f"Job: {event.job_label}. Track this job only. Examples and reports about another job "
+                  "can be evidence about the app but create no tasks for this job.\n"+envelope)
+
     @tool(args_schema=Proposal)
     def submit_changes(**kwargs)->str:
         """Write a proposed set of changes to the standing task list."""
@@ -203,6 +210,9 @@ def propose(root,path,run,event,standing,model,emit,trace):
                     emit("discard",{"why":"unverified_quote","key":change.key})
                     continue
                 change=change.model_copy(update={"file":matches[0]})
+            if event.job_label and change.op=="add" and not change.file.startswith(("/report.txt", "/sources/")):
+                emit("discard",{"why":"new_item_requires_current_job_evidence","key":change.key})
+                continue
             if change.deadline and not deadline_found(change.deadline,opened):
                 change=change.model_copy(update={"deadline":None})
             if change.kind not in get_args(Category):
@@ -414,6 +424,9 @@ def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,tr
                 if event.kind=="tick":
                     changed,outgoing=clock(standing,event,timing)
                     result["gate"]="clock"
+                elif event.kind=="reference":
+                    result["gate"]="unverified_source_role"
+                    changed,outgoing={},[]
                 elif reason:=candidates(fp,event,standing,load(path/"seen.json",{})):
                     if tape and tape.get("gate")!=reason:
                         raise ValueError("Recorded gate differs.")

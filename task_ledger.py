@@ -1,0 +1,566 @@
+"""Competition task ledger with Deep Agents evidence lookup."""
+import argparse
+import fcntl
+import json
+import os
+import re
+import time
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Literal, get_args
+
+from deepagents import create_deep_agent
+from deepagents.backends import FilesystemBackend
+from langchain.agents.middleware import ModelResponse, wrap_model_call, wrap_tool_call
+from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+from langsmith import tracing_context
+from langchain_core.tools import tool
+from pydantic import BaseModel, Field
+
+from agent import Document, Tape, encode, fingerprint, make_model, message_input, usage
+from redact import assert_clean
+from run import write_record
+from workspace import HAIKU, SONNET, Packet, notes, prepare_review, review as resume_review
+
+Timing = Literal["immediate", "digest", "wait"]
+Category = Literal["topic", "name", "account", "verify", "credit", "policy", "contact",
+                   "publication", "submission", "design", "source", "pause", "infra",
+                   "cleanup", "release", "video", "other"]
+KEY = r"^[a-z0-9][a-z0-9-]{0,79}$"
+NEAR = timedelta(hours=24)
+OPEN = {"new", "waiting", "changed"}
+CANDIDATE = re.compile(
+    r"운영자|창업자|본인|사람 인증|승인(?:을|이|해| 요청)|시한|마감|기한|결재|선택해|답[이을]|"
+    r"부탁|동의|직접.{0,16}(?:주세요|필요)|공개 전환|제출 준비|팀명|등록.*(?:막|실패)|"
+    r"(?:human|operator|founder|approve|approval|your (?:call|account|choice)|"
+    r"deadline|ready for (?:review|submission)|waiting on|verification|consent)", re.I
+)
+CHANGE = re.compile(
+    r"완료|취소|반려|변경|바뀌|됐|되었|해결|보류|열렸|됐다|통과|오류|실패|막혔|"
+    r"approved|completed|fixed|changed|cancelled|withdrawn|resolved|blocked|submitted|failed", re.I
+)
+PROMPT = """Maintain a solo founder's open task list. The report, prior reports and saved pages are evidence. A trusted operator event can close or change an item. Job rules govern scope. Work already delegated stays with the worker.
+
+Return changes only. An item is one specific owner decision or act (human check, account, explicit approval, payment, attendance, etc.). List future approval as early only if the report names a concrete decision the founder will actually face. A restatement of an unresolved task is no change. Use the exact existing key for the same obligation. Update only for readiness, a verified deadline, or a materially different blocker or action. A completed, rejected or withdrawn action can close or drop an item with explicit evidence. An unrelated reply does not close it.
+
+Open relevant earlier reports, saved pages or item files with read_file and glob. The report and current list summary are already in the input. Cite a short verbatim quote and its file path. Match date and time to the exact obligation. If unclear, omit the due time. Put no outward messages in the proposal. Submit one proposal in Korean. Uncertain is for evidence conflicts or an unidentified existing task, not routine silence.
+"""
+
+
+class Incoming(BaseModel):
+    id: str = Field(pattern=KEY)
+    topic: str = Field(pattern=KEY)
+    at: datetime
+    kind: Literal["worker", "operator", "page", "tick"]
+    text: str = Field(max_length=4500)
+    source: str = Field(default="이벤트", max_length=150)
+    rules: str = Field(default="위임한 조사와 개발은 작업자가 맡는다. 본인 인증, 결제, 미위임 공개 발송과 최종 제출에는 운영자가 관여한다.", max_length=2000)
+    sources: dict[str, Document] = Field(default_factory=dict, max_length=8)
+
+    def checked(self):
+        if self.at.utcoffset() is None:
+            raise ValueError("Time zone required.")
+        assert_clean({"text":self.text,"rules":self.rules,"sources":
+                      {k:v.model_dump() for k,v in self.sources.items()}})
+        return self
+
+
+class Change(BaseModel):
+    key: str = Field(pattern=KEY)
+    kind: str = Field(min_length=1, max_length=40, description="Task type: topic, name, account, verify, credit, policy, contact, publication, submission, design, source, pause, infra, cleanup, release, video, other.")
+    op: Literal["add", "update", "done", "drop"]
+    title: str = Field(default="", max_length=110)
+    action: str = Field(default="", max_length=240)
+    readiness: Literal["early", "ready"] | None = None
+    deadline: datetime | None = None
+    blocker: str | None = Field(default=None, max_length=150)
+    material: bool = False
+    file: str = Field(default="/report.txt", max_length=150)
+    quote: str = Field(min_length=1, max_length=230)
+
+
+class Proposal(BaseModel):
+    changes: list[Change] = Field(default_factory=list, max_length=8)
+    rationale: str = Field(min_length=1, max_length=340)
+    uncertain: bool = False
+
+
+def load(path, default=None):
+    return json.loads(path.read_text()) if path.is_file() else default
+
+
+def save(path, value):
+    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temp = path.with_suffix(path.suffix+".tmp")
+    temp.write_text(encode(value)+"\n",encoding="utf-8")
+    temp.replace(path)
+
+
+@contextmanager
+def locked(path):
+    path.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with (path/"job.lock").open("a") as f:
+        fcntl.flock(f,fcntl.LOCK_EX)
+        yield
+
+
+def items(path):
+    return {f.stem:load(f) for f in sorted((path/"items").glob("*.json"))}
+
+
+def limited_terms(item):
+    text=item["title"]+" "+item["key"]
+    return set(re.findall(r"[a-zA-Z0-9가-힣]{3,}",text.lower()))
+
+
+def candidates(fp,event,standing,seen):
+    if event.kind in {"worker","page"} and fp in seen:
+        return "exact_repeat"
+    if event.kind!="worker":
+        return None
+    active=[item for item in standing.values() if item["status"] in OPEN]
+    if CANDIDATE.search(event.text):
+        return None
+    text=event.text.lower()
+    if CHANGE.search(text) and any(
+        any(word in text for word in limited_terms(item) if word not in {"운영자", "확인", "please", "제출"})
+        for item in active
+    ):
+        return None
+    return "routine_without_owner_signal"
+
+
+def event_fingerprint(event):
+    return fingerprint([event.kind,event.text.strip(),{k:v.text for k,v in event.sources.items()}])
+
+
+def files_for(root,path,run,event,standing):
+    files={"/report.txt":event.text,"/rules.txt":event.rules}
+    for n,document in enumerate(event.sources.values(),1):
+        files[f"/sources/{n:02d}.txt"]=document.title+"\n"+document.text
+    for item in standing.values():
+        if item["status"] in OPEN:
+            files[f"/items/{item['key']}.json"]=json.dumps(item,ensure_ascii=False,indent=1)[:5000]
+    prior=sorted((path/"events").glob("*.json"),key=lambda f:f.name,reverse=True)[:16]
+    words=terms(event.text)
+    hits=[]
+    for f in prior:
+        row=load(f)
+        tokens=terms(row["text"])
+        score=len(words & tokens)/max(1,len(words | tokens))
+        if score>0 or row["kind"]=="operator":
+            hits.append((score+(0.06 if row["kind"]=="operator" else 0),f.name,row))
+    for n,(_,_,row) in enumerate(sorted(hits,reverse=True)[:5],1):
+        files[f"/history/{n:02d}-{row['kind']}.txt"]=f"{row['at']} · {row['source']}\n"+row["text"][:1450]
+    packet=Packet(id=event.id,topic=event.topic,at=event.at,
+                  report={"title":"보고","text":event.text or "시간 점검"},
+                  rules={"title":"위임","text":event.rules})
+    for n,fact in enumerate(notes(root,packet)[-8:],1):
+        files[f"/memory/{n:02d}-{fact.kind}.txt"]=f"{fact.at.isoformat()}\n{fact.text}"
+    target=path/"workspaces"/run
+    for name,text in files.items():
+        dest=target/name.lstrip("/")
+        dest.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        dest.write_text(text,encoding="utf-8")
+    return target,files
+
+
+def terms(text):
+    return set(re.findall(r"[a-zA-Z가-힣0-9]{3,}",text.lower()))
+
+
+def propose(root,path,run,event,standing,model,emit,trace):
+    directory,files=files_for(root,path,run,event,standing)
+    opened={"/report.txt":event.text,"/rules.txt":event.rules}
+    result=[]
+    calls=0
+    active=[x for x in standing.values() if x["status"] in OPEN]
+    active.sort(key=lambda item:item["updated"],reverse=True)
+    rows=[f"{x['key']} {x['kind']} {x['status']}/{x['ready']} {x['title']} "
+          f"{x.get('deadline') or ''} {x.get('blocker') or ''}" for x in active[:16]]
+    manifest=[p for p in files if p.startswith(("/history/","/sources/","/memory/"))]
+    envelope=f"{event.kind} · {event.at.isoformat()}\nRules: {event.rules}\nOpen items:\n"+(
+        "\n".join(rows) if rows else "none") + f"\nAvailable evidence: {', '.join(manifest)}\nReport:\n{event.text}"
+
+    @tool(args_schema=Proposal)
+    def submit_changes(**kwargs)->str:
+        """Write a proposed set of changes to the standing task list."""
+        proposal=Proposal(**kwargs)
+        valid=[]
+        for change in proposal.changes:
+            quote=change.quote
+            path=change.file
+            if len(quote.strip()) < 4 and (
+                event.kind != "operator" or path != "/report.txt"
+                or not re.search(r"(?<![a-zA-Z0-9가-힣])"+re.escape(quote.strip())+r"(?![a-zA-Z0-9가-힣])",event.text)
+            ):
+                emit("discard",{"why":"short_quote_without_owner_input","key":change.key})
+                continue
+            if quote not in opened.get(path,""):
+                matches=[name for name,text in opened.items() if quote in text]
+                if len(matches)!=1:
+                    emit("discard",{"why":"unverified_quote","key":change.key})
+                    continue
+                change=change.model_copy(update={"file":matches[0]})
+            if change.deadline and not deadline_found(change.deadline,opened):
+                change=change.model_copy(update={"deadline":None})
+            if change.kind not in get_args(Category):
+                emit("normalization",{"kind":change.kind,"key":change.key})
+                change=change.model_copy(update={"kind":"policy" if change.kind=="approval" else "other"})
+            assert_clean(change.model_dump(mode="json"))
+            valid.append(change)
+        result.append(proposal.model_copy(update={"changes":valid,
+                      "uncertain":proposal.uncertain or len(valid)<len(proposal.changes)}))
+        return "목록에 반영할 내용을 기록했습니다."
+
+    @wrap_tool_call
+    def audit(req, handler):
+        call=req.tool_call
+        emit("tool_call",call)
+        response=handler(req)
+        if isinstance(response,ToolMessage):
+            emit("tool_result",message_input(response))
+            if call["name"]=="read_file" and response.status!="error":
+                name=call["args"].get("file_path")
+                if name in files:
+                    opened[name]=opened.get(name,"")+"\n"+str(response.content)
+        return response
+
+    @wrap_model_call
+    def scope(req,handler):
+        nonlocal calls
+        if result:
+            return ModelResponse(result=[AIMessage(content="목록 제안을 저장했습니다.")])
+        calls+=1
+        if calls>5:
+            raise ValueError("Lookup budget exhausted.")
+        available=[t for t in req.tools if getattr(t,"name","") in {"read_file","glob","submit_changes"}]
+        system=SystemMessage(content=PROMPT)
+        messages=[message_input(x) for x in [system,*req.messages]]
+        emit("model_input",{"messages":messages,"tools":[t.name for t in available]})
+        output=handler(req.override(system_message=system,tools=available))
+        for m in output.result:
+            if isinstance(m,AIMessage):
+                keys=("content","tool_calls","invalid_tool_calls","usage_metadata")
+                emit("model_output",{"input_sha256":fingerprint(messages),"output":{k:getattr(m,k) for k in keys}})
+        return output
+
+    with tracing_context(enabled=trace):
+        graph=create_deep_agent(model=model,system_prompt=PROMPT,
+                                backend=FilesystemBackend(root_dir=directory,virtual_mode=True),
+                                tools=[submit_changes],middleware=[scope,audit])
+        graph.invoke({"messages":[("user",envelope)]},{"recursion_limit":16,"max_concurrency":2})
+    if not result:
+        raise ValueError("No valid transition proposal.")
+    return result[0]
+
+
+def deadline_found(due,opened):
+    if due.utcoffset() is None:
+        return False
+    date=(due.date().isoformat(),f"{due.month}/{due.day}",f"{due.month}월 {due.day}일",
+          f"{due.month}일")
+    return any((any(s in body for s in date) and due.strftime("%H:%M") in body) for body in opened.values())
+
+
+def next_digest(at):
+    if hour := next((x for x in (9,14,19) if x>at.hour),None):
+        return at.replace(hour=hour,minute=0,second=0,microsecond=0)
+    return (at+timedelta(days=1)).replace(hour=9,minute=0,second=0,microsecond=0)
+
+
+def render_notice(item, reason, event):
+    title={"new":"할 일","changed":"바뀐 내용","near":"기한 임박","digest":"모아보기"}[reason]
+    deadline=f" · {item['deadline']}" if item["deadline"] else ""
+    phase=" · 준비 중" if not item["ready"] else ""
+    action=item["action"] if item["action"]!=item["title"] else ""
+    detail=f"\n{action}" if action else ""
+    text=f"{title}{phase} · {item['title']}{detail}{deadline}\n“{item['source']['quote']}”"
+    notification={"item":item["key"],"at":event.at.isoformat(),"reason":reason,"event":event.id,"text":text}
+    item["notices"].append(notification)
+    return notification
+
+
+def place_notice(item,event,timing,reason):
+    if item["ready"] or timing=="immediate":
+        item["digest_at"]=None
+        return render_notice(item,reason,event)
+    if timing=="digest":
+        item["digest_at"]=next_digest(event.at).isoformat()
+    return None
+
+
+def candidate_key(item,standing):
+    if item.key in standing:
+        return item.key
+    action=terms(item.title+" "+item.action)
+    for existing in standing.values():
+        if existing["kind"]!=item.kind or existing["status"] not in OPEN:
+            continue
+        current=terms(existing["title"]+" "+existing["action"])
+        if action and len(current&action)/len(current|action)>=0.78:
+            return existing["key"]
+    return item.key
+
+
+def apply(standing,proposal,event,timing):
+    modified={}
+    output=[]
+    for change in proposal.changes:
+        key=candidate_key(change,standing)
+        item=standing.get(key)
+        source={"event":event.id,"label":event.source,"file":change.file,"quote":change.quote}
+        if change.op in {"done","drop"}:
+            if item and item["status"] in OPEN:
+                item.update(status="done" if change.op=="done" else "dropped",
+                            closed_at=event.at.isoformat(),closed_by=source,digest_at=None)
+                modified[key]=item
+            continue
+        if item is None:
+            if change.op!="add" or not change.title.strip():
+                continue
+            ready=change.readiness!="early"
+            action=change.action.strip() or change.title.strip()
+            item={"key":key,"kind":change.kind,"title":change.title,"action":action,
+                  "status":"new" if ready else "waiting","ready":ready,
+                  "since":event.at.isoformat(),"updated":event.at.isoformat(),"source":source,
+                  "original_source":source,"deadline":change.deadline.isoformat() if change.deadline else None,
+                  "blocker":change.blocker,"notices":[],"digest_at":None}
+            standing[key]=item
+            notice=place_notice(item,event,timing,"new")
+        elif item["status"] not in OPEN:
+            continue
+        else:
+            # Disallow implicit rewrites when a worker merely repeats the same pending item.
+            ready=change.readiness=="ready" or (change.readiness is None and item["ready"])
+            due=change.deadline.isoformat() if change.deadline else item["deadline"]
+            blocker=change.blocker or item["blocker"]
+            materially_changed=change.op=="update" and change.material and (
+                blocker!=item["blocker"] or (change.action and change.action!=item["action"]))
+            if (ready,due)==(item["ready"],item["deadline"]) and not materially_changed:
+                continue
+            item.update(status="changed",ready=ready,deadline=due,blocker=blocker,
+                        title=change.title or item["title"],action=change.action or item["action"],
+                        updated=event.at.isoformat(),source=source)
+            notice=place_notice(item,event,timing,"changed")
+        modified[key]=item
+        if notice:
+            output.append(notice)
+    return modified,output
+
+
+def clock(standing,event,timing):
+    bumped={}
+    notices=[]
+    for key,item in standing.items():
+        if item["status"] not in OPEN:
+            continue
+        due=datetime.fromisoformat(item["deadline"]) if item["deadline"] else None
+        near=due is not None and timedelta(0)<=due-event.at<=NEAR
+        last_digest=datetime.fromisoformat(item["digest_at"]) if item["digest_at"] else None
+        if last_digest and event.at>=last_digest:
+            notices.append(render_notice(item,"digest",event))
+            item["digest_at"]=None
+            bumped[key]=item
+        if near and (item["ready"] or timing!="wait") and not any(n["reason"]=="near" for n in item["notices"]):
+            if not any(n["item"]==key for n in notices):
+                notices.append(render_notice(item,"near",event))
+            bumped[key]=item
+    return bumped,notices
+
+
+def commit(path,record):
+    event=record["input"]
+    for key,item in record["items"].items():
+        save(path/"items"/f"{key}.json",item)
+    index=load(path/"seen.json",{})
+    index[record["fingerprint"]]=event["id"]
+    save(path/"seen.json",index)
+    stamp=datetime.fromisoformat(event["at"]).astimezone(timezone.utc).strftime("%Y%m%dT%H%M%S%f")
+    save(path/"events"/f"{stamp}-{event['id']}.json",event)
+    save(path/"receipts"/f"{event['id']}.json",record["result"])
+
+
+def run_event(root,event,model=SONNET,*,timing="wait",tape=None,cascade=False,trace=False):
+    event.checked()
+    path=root/"jobs"/event.topic
+    started=time.monotonic()
+    with locked(path):
+        if pending:=load(path/"pending.json"):
+            commit(path,pending)
+            (path/"pending.json").unlink()
+        receipt=path/"receipts"/f"{event.id}.json"
+        if receipt.is_file():
+            return load(receipt)
+        standing=items(path)
+        event_data=event.model_dump(mode="json")
+        fp=event_fingerprint(event)
+        run=f"{event.id}-{event.topic}"
+        trace_path=path/"traces"/f"{run}.jsonl"
+        trace_path.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+        result={"event":event.id,"topic":event.topic,"at":event.at.isoformat(),"trace":str(trace_path),
+                "state":"ok","usage":{},"notices":[]}
+        frames=[]
+        with trace_path.open("a",encoding="utf-8") as log:
+            def emit(tag,data):
+                if tag=="model_output":
+                    frames.append(data)
+                write_record(log,tag,data)
+            emit("event",event_data)
+            try:
+                if event.kind=="tick":
+                    changed,outgoing=clock(standing,event,timing)
+                    result["gate"]="clock"
+                elif reason:=candidates(fp,event,standing,load(path/"seen.json",{})):
+                    if tape and tape.get("gate")!=reason:
+                        raise ValueError("Recorded gate differs.")
+                    result["gate"]=reason
+                    changed,outgoing={},[]
+                else:
+                    if tape and tape.get("gate"):
+                        raise ValueError("Recorded gate needs its earlier ledger state.")
+                    def infer(identifier,replay):
+                        frames.clear()
+                        if replay:
+                            if replay["event"]!=event.id:
+                                raise ValueError("Recorded event differs.")
+                            client=Tape(frames=replay["frames"])
+                        else:
+                            key=identifier.split(":",1)[0].upper()+"_API_KEY"
+                            if not os.getenv(key):
+                                raise ValueError(f"Set {key}.")
+                            client=make_model(identifier)
+                        emit("model",identifier)
+                        try:
+                            proposal=propose(root,path,run,event,standing,client,emit,trace and not replay)
+                            if replay and (client.index!=len(client.frames) or proposal.model_dump(mode="json")!=replay["proposal"]):
+                                raise ValueError("Recorded proposal differs.")
+                            return proposal
+                        finally:
+                            result["usage"][identifier]=usage(frames,identifier)
+                    try:
+                        plan=infer(tape["model"] if tape else model,tape)
+                    except Exception:
+                        if not cascade or model!=HAIKU or tape:
+                            raise
+                        emit("escalation","unusable_proposal")
+                        plan=infer(SONNET,None)
+                    else:
+                        if cascade and model==HAIKU and not tape and plan.uncertain:
+                            emit("escalation","uncertain_evidence")
+                            plan=infer(SONNET,None)
+                    emit("proposal",plan.model_dump(mode="json"))
+                    changed,outgoing=apply(standing,plan,event,timing)
+                result.update(changes=list(changed.values()),notices=outgoing)
+            except Exception as error:
+                result.update(state="error",error=type(error).__name__)
+                if type(error) is ValueError:
+                    result["detail"]=str(error)
+                changed={}
+            result["seconds"]=round(time.monotonic()-started,3)
+            emit("result",result)
+        if result["state"]=="ok":
+            record={"input":event_data,"fingerprint":fp,"result":result,"items":changed}
+            save(path/"pending.json",record)
+            commit(path,record)
+            (path/"pending.json").unlink()
+    return result
+
+
+def review_item(root,topic,key):
+    if not re.fullmatch(KEY,topic) or not re.fullmatch(KEY,key):
+        raise ValueError("Invalid item key.")
+    job=root/"jobs"/topic
+    with locked(job):
+        item=load(job/"items"/f"{key}.json")
+        if not item or item["status"] not in OPEN or not item["ready"]:
+            raise ValueError("No reviewable open item.")
+        run=f"ledger-{fingerprint([topic,key,item['updated']])[:32]}"
+        root.mkdir(parents=True,exist_ok=True)
+        (root/"traces").mkdir(parents=True,exist_ok=True)
+        packet=Packet(id=key,topic=topic,at=datetime.now(timezone.utc),
+                      report={"title":"검토 요청","text":item["action"]},
+                      rules={"title":"검토","text":"운영자의 선택을 받습니다."})
+        payload=f"보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“{item['action']}”"
+        with (root/"traces"/f"{run}.jsonl").open("x",encoding="utf-8") as log:
+            prepare_review(root,run,packet,payload,lambda kind,data:write_record(log,kind,data))
+        save(root/"ledger_reviews"/f"{run}.json",{"topic":topic,"item":key,"revision":item["updated"]})
+    return {"run":run,"topic":topic,"item":key,"draft":payload}
+
+
+def list_jobs(root):
+    return {p.name:[item for item in items(p).values() if item["status"] in OPEN]
+            for p in sorted((root/"jobs").glob("*")) if p.is_dir()}
+
+
+def main():
+    os.umask(0o077)
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
+    parser.add_argument("--timing",choices=["immediate","digest","wait"],default="wait")
+    sub=parser.add_subparsers(dest="mode",required=True)
+    for name in ("live","recorded","events"):
+        cmd=sub.add_parser(name)
+        cmd.add_argument("input",type=Path)
+        cmd.add_argument("--model",default=os.getenv("MODEL"))
+        cmd.add_argument("--tapes",type=Path,default=Path("tapes-ledger"))
+        cmd.add_argument("--cascade",action="store_true")
+    sub.add_parser("list")
+    cmd=sub.add_parser("review-item")
+    cmd.add_argument("topic")
+    cmd.add_argument("key")
+    cmd=sub.add_parser("review")
+    cmd.add_argument("run")
+    cmd.add_argument("decision",choices=["approve","edit","reject","cancel"])
+    cmd.add_argument("--text-file",type=Path)
+    cmd.add_argument("--suppress",action="store_true")
+    cmd.add_argument("--at",type=datetime.fromisoformat)
+    opts=parser.parse_args()
+    if opts.mode=="list":
+        print(encode(list_jobs(opts.state)));return 0
+    if opts.mode=="review-item":
+        print(encode(review_item(opts.state,opts.topic,opts.key)));return 0
+    if opts.mode=="review":
+        if not re.fullmatch(r"ledger-[0-9a-f]{32}",opts.run):
+            parser.error("Invalid review ID.")
+        text=opts.text_file.read_text().strip() if opts.text_file else None
+        link=load(opts.state/"ledger_reviews"/f"{opts.run}.json")
+        if not link:
+            parser.error("This review has no ledger item.")
+        job=opts.state/"jobs"/link["topic"]
+        with locked(job):
+            path=job/"items"/f"{link['item']}.json"
+            item=load(path)
+            if opts.decision in {"approve","edit"} and (not item or item["status"] not in OPEN
+                                                        or item["updated"]!=link["revision"]):
+                parser.error("Open a review for the latest item revision.")
+            result=resume_review(opts.state,opts.run,opts.decision,text,at=opts.at,suppress=opts.suppress)
+            if item:
+                item["review"]={"run":opts.run,"decision":opts.decision}
+                if item["status"] in OPEN and opts.decision in {"reject","cancel"}:
+                    item.update(status="dropped",closed_by=item["review"],
+                                closed_at=(opts.at or datetime.now(timezone.utc)).isoformat(),digest_at=None)
+                save(path,item)
+        print(encode(result));return 0
+    paths=sorted(opts.input.glob("*.json")) if opts.input.is_dir() else [opts.input]
+    packets=sorted(((Incoming.model_validate_json(p.read_text()),p) for p in paths),
+                   key=lambda entry:entry[0].at)
+    errors=False
+    for event,path in packets:
+        model=opts.model or (HAIKU if opts.cascade else SONNET)
+        tape=None
+        if opts.mode=="recorded" or opts.mode=="events" and not (opts.model or opts.cascade):
+            tape=load(opts.tapes/f"{path.stem}.json")
+            if tape is None and event.kind not in {"tick"}:
+                # Gate-only recordings have an empty proposal file.
+                parser.error(f"Missing recording for {path.name}")
+        result=run_event(opts.state,event,model,timing=opts.timing,tape=tape,cascade=opts.cascade,
+                         trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded")
+        errors|=result["state"]=="error"
+        print(encode(result),flush=True)
+    return int(errors)
+
+
+if __name__=="__main__":
+    raise SystemExit(main())

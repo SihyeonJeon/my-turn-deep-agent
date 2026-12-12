@@ -1,0 +1,4 @@
+{
+  "event": "03-digest-tick",
+  "gate": "clock"
+}

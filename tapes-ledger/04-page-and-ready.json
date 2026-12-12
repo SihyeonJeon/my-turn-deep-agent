@@ -1,0 +1,201 @@
+{
+  "event": "04-page-and-ready",
+  "model": "anthropic:claude-sonnet-5-5",
+  "proposal": {
+    "changes": [
+      {
+        "key": "choose-public-team-name",
+        "kind": "name",
+        "op": "update",
+        "title": "공개 팀명 선택 (후보 두 개 중 하나)",
+        "action": "완성된 두 후보 중 공개 팀명을 선택",
+        "readiness": "ready",
+        "deadline": "2027-02-15T20:00:00+09:00",
+        "blocker": null,
+        "material": true,
+        "file": "/sources/02.txt",
+        "quote": "공개 팀명 변경 기한은 2월 15일 20:00입니다."
+      }
+    ],
+    "rationale": "후보 검토가 끝나 선택 가능 상태가 되었고, 최신 저장본에서 기한이 2월 15일 20:00으로 확인됨.",
+    "uncertain": false
+  },
+  "frames": [
+    {
+      "input_sha256": "676a6b4eaa83854c3a54ce4ffb846c9ad778737b9c3a0ab2ec457bbbede60e2c",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01B8s5PWKMVT5tifKxQE1vX2",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/sources/01.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          },
+          {
+            "id": "toolu_01Ft2eSG9teDmhkF1yi9mLyy",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/sources/02.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          },
+          {
+            "id": "toolu_015EKoXN71fTBCJ5bBGEaeuf",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          },
+          {
+            "id": "toolu_01BdUp5XQ89aDPCCYUy3NgUy",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/history/02-worker.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/sources/01.txt"
+            },
+            "id": "toolu_01B8s5PWKMVT5tifKxQE1vX2",
+            "type": "tool_call"
+          },
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/sources/02.txt"
+            },
+            "id": "toolu_01Ft2eSG9teDmhkF1yi9mLyy",
+            "type": "tool_call"
+          },
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/history/01-worker.txt"
+            },
+            "id": "toolu_015EKoXN71fTBCJ5bBGEaeuf",
+            "type": "tool_call"
+          },
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/history/02-worker.txt"
+            },
+            "id": "toolu_01BdUp5XQ89aDPCCYUy3NgUy",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 2721,
+          "output_tokens": 219,
+          "total_tokens": 2940,
+          "input_token_details": {
+            "cache_read": 2365,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 352,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "2c4a0ffe22e16b9d125f678aa6f9088d8dbe87c1b7c866177725c603fdf2c4ce",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01CUY787c7m3N1THLct7Y4DE",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "rationale": "후보 검토가 끝나 선택 가능 상태가 되었고, 최신 저장본에서 기한이 2월 15일 20:00으로 확인됨.",
+              "changes": [
+                {
+                  "key": "choose-public-team-name",
+                  "kind": "name",
+                  "op": "update",
+                  "quote": "공개 팀명 변경 기한은 2월 15일 20:00입니다.",
+                  "file": "/sources/02.txt",
+                  "title": "공개 팀명 선택 (후보 두 개 중 하나)",
+                  "readiness": "ready",
+                  "deadline": "2027-02-15T20:00:00+09:00",
+                  "action": "완성된 두 후보 중 공개 팀명을 선택",
+                  "material": true
+                }
+              ]
+            },
+            "name": "submit_changes",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_changes",
+            "args": {
+              "rationale": "후보 검토가 끝나 선택 가능 상태가 되었고, 최신 저장본에서 기한이 2월 15일 20:00으로 확인됨.",
+              "changes": [
+                {
+                  "key": "choose-public-team-name",
+                  "kind": "name",
+                  "op": "update",
+                  "quote": "공개 팀명 변경 기한은 2월 15일 20:00입니다.",
+                  "file": "/sources/02.txt",
+                  "title": "공개 팀명 선택 (후보 두 개 중 하나)",
+                  "readiness": "ready",
+                  "deadline": "2027-02-15T20:00:00+09:00",
+                  "action": "완성된 두 후보 중 공개 팀명을 선택",
+                  "material": true
+                }
+              ]
+            },
+            "id": "toolu_01CUY787c7m3N1THLct7Y4DE",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3442,
+          "output_tokens": 284,
+          "total_tokens": 3726,
+          "input_token_details": {
+            "cache_read": 2717,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 723,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ]
+}

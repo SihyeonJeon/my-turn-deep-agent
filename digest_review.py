@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from agent import make_model, message_input, usage
 from redact import assert_clean
-from task_ledger import KEY, deadline_found, encode, save
+from task_ledger import KEY, KST, deadline_found, encode, save
 
 PROMPT = """You are reviewing a single job's daily task list. First plan your work with write_todos. Read /ledger.json, /delegation.txt, and the cited reports, including later reports since an obligation opened. /index.txt lists the time, type and a short preview for each source. Read the relevant /events/ files before quoting them.
 
@@ -55,11 +55,11 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
     directory.mkdir(mode=0o700, parents=True, exist_ok=True)
     relevant = {item["source"]["event"] for item in standing.values()}
     relevant.update(item["original_source"]["event"] for item in standing.values())
-    since = min(item["since"] for item in standing.values())
+    since = min(datetime.fromisoformat(item["since"]) for item in standing.values())
     files = {"/ledger.json": encode(standing)}
     index = []
     for event in events:
-        if event.id not in relevant and event.at < datetime.fromisoformat(since):
+        if event.id not in relevant and event.at < since:
             continue
         if event.at > at or event.kind in {"tick", "reference"}:
             continue
@@ -81,6 +81,7 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
     opened, accepted, frames = {}, {}, []
     submitted = False
     calls = 0
+    repairs = 0
 
     def verified(citation):
         return citation and citation.file.startswith("/events/") and citation.quote in opened.get(citation.file, "")
@@ -88,8 +89,7 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
     @tool(args_schema=Batch)
     def submit_digest(**kwargs) -> str:
         """Record each open item's assessed owner dependency with exact source evidence."""
-        nonlocal submitted
-        submitted = True
+        nonlocal submitted, repairs
         for entry in Batch(**kwargs).items:
             if entry.key not in standing or entry.key in accepted:
                 continue
@@ -104,7 +104,7 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
                 entry.by_when, entry.deadline_evidence = "", None
             if entry.state == "expired" and (entry.expires_at is None or entry.expires_at.utcoffset() is None
                 or entry.expires_at>=at or not entry.deadline_evidence
-                or not deadline_found(entry.expires_at,{"limit":entry.deadline_evidence.quote})):
+                or not deadline_found(entry.expires_at.astimezone(KST),{"limit":entry.deadline_evidence.quote})):
                 continue
             if not verified(entry.default_evidence):
                 entry.worker_default, entry.effective, entry.default_evidence = "", "", None
@@ -117,6 +117,11 @@ def review_digest(directory: Path, event_id, job, at, standing, events, model_id
             result = entry.model_dump(mode="json")
             assert_clean(result)
             accepted[entry.key] = result
+        missing = sorted(set(standing)-set(accepted))
+        if missing and repairs == 0:
+            repairs += 1
+            return "Review still needs these keys. Use continuous quotations from opened event files, or leave them unclear: "+", ".join(missing)
+        submitted = True
         return "검토 기록을 저장했습니다."
 
     @wrap_tool_call

@@ -196,7 +196,7 @@ def propose(root,path,run,event,standing,model,emit,trace):
         "\n".join(rows) if rows else "none") + f"\nAvailable evidence: {', '.join(manifest)}\nReport:\n{event.text}"
 
     if event.job_label:
-        envelope=(f"Job: {event.job_label}. Track this job only. Examples and reports about another job "
+        envelope=(f"Job: {event.job_label} (ID {event.topic}). Track this job only. Examples and reports about another job "
                   "can be evidence about the app but create no tasks for this job.\n"+envelope)
 
     @tool(args_schema=Proposal)

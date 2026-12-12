@@ -50,6 +50,14 @@ Open relevant earlier reports, saved pages or item files with read_file and glob
 """
 
 
+LIFECYCLE = """Check what happened to earlier requests before opening another one. A report can withdraw a request, say the worker already solved it, or confirm a final submission. Use the current report to close every affected item, including copies. Distinguish final submission from registration, an earlier release, or a partial upload. Preserve independent follow-ups. The bare word operator can mean a platform reviewer. Identify who actually has to act.
+
+An actual numbered review card requesting the founder's choice takes precedence over general delegation for that decision. A recommendation, opt-out, or named worker fallback calls for no owner item if work can continue. A distinct human check or irreversible approval still belongs to the owner. When replying to verified owner input, close the answered item. Open any distinct follow-up from a subsequent worker report. If a withdrawn option leaves a separate approval mechanism blocked, keep the procedural action distinct.
+
+For a changed item mark material=true when new evidence changes the choice, blocker, or required action. Quote one continuous passage, copied exactly. Repair a rejected citation with a shorter exact passage. Choose the existing key by required action and subject, even if the title or category differs. Avoid creating a duplicate under new wording.
+"""
+
+
 class Incoming(BaseModel):
     id: str = Field(pattern=KEY)
     topic: str = Field(pattern=KEY)
@@ -182,11 +190,13 @@ def terms(text):
     return set(re.findall(r"[a-zA-Z가-힣0-9]{3,}",text.lower()))
 
 
-def propose(root,path,run,event,standing,model,emit,trace):
+def propose(root,path,run,event,standing,model,emit,trace,legacy=False):
     directory,files=files_for(root,path,run,event,standing)
     opened={"/report.txt":event.text,"/rules.txt":event.rules}
     result=[]
+    repairs=[]
     calls=0
+    prompt=PROMPT if legacy else PROMPT+"\n"+LIFECYCLE
     active=[x for x in standing.values() if x["status"] in OPEN]
     active.sort(key=lambda item:item["updated"],reverse=True)
     rows=[f"{x['key']} {x['kind']} {x['status']}/{x['ready']} {x['title']} "
@@ -229,8 +239,12 @@ def propose(root,path,run,event,standing,model,emit,trace):
                 change=change.model_copy(update={"kind":"policy" if change.kind=="approval" else "other"})
             assert_clean(change.model_dump(mode="json"))
             valid.append(change)
-        result.append(proposal.model_copy(update={"changes":valid,
-                      "uncertain":proposal.uncertain or len(valid)<len(proposal.changes)}))
+        checked=proposal.model_copy(update={"changes":valid,
+                      "uncertain":proposal.uncertain or len(valid)<len(proposal.changes)})
+        if not legacy and len(valid)<len(proposal.changes) and not repairs:
+            repairs.append(checked)
+            return "Some evidence could not be verified. Submit the full proposal again with continuous verbatim quotations from the current report or an opened file."
+        result.append(checked)
         return "목록에 반영할 내용을 기록했습니다."
 
     @wrap_tool_call
@@ -255,7 +269,7 @@ def propose(root,path,run,event,standing,model,emit,trace):
         if calls>5:
             raise ValueError("Lookup budget exhausted.")
         available=[t for t in req.tools if getattr(t,"name","") in {"read_file","glob","submit_changes"}]
-        system=SystemMessage(content=PROMPT)
+        system=SystemMessage(content=prompt)
         messages=[message_input(x) for x in [system,*req.messages]]
         emit("model_input",{"messages":messages,"tools":[t.name for t in available]})
         output=handler(req.override(system_message=system,tools=available))
@@ -266,10 +280,12 @@ def propose(root,path,run,event,standing,model,emit,trace):
         return output
 
     with tracing_context(enabled=trace):
-        graph=create_deep_agent(model=model,system_prompt=PROMPT,
+        graph=create_deep_agent(model=model,system_prompt=prompt,
                                 backend=FilesystemBackend(root_dir=directory,virtual_mode=True),
                                 tools=[submit_changes],middleware=[scope,audit])
         graph.invoke({"messages":[("user",envelope)]},{"recursion_limit":16,"max_concurrency":2})
+    if not result and repairs:
+        return repairs[0]
     if not result:
         raise ValueError("No valid transition proposal.")
     return result[0]
@@ -310,11 +326,22 @@ def place_notice(item,event,timing,reason):
     return None
 
 
-def candidate_key(item,standing):
+def same_action(left,right):
+    def normalize(text):
+        return re.sub(r"[^\w]+", "", text.casefold())
+    return (normalize(left["title"]),normalize(left["action"]))==(
+        normalize(right["title"]),normalize(right["action"]))
+
+
+def candidate_key(item,standing,legacy=False):
     if item.key in standing:
         return item.key
     action=terms(item.title+" "+item.action)
     for existing in standing.values():
+        if not legacy and existing["status"] in OPEN and item.title and same_action(
+            {"title":item.title,"action":item.action or item.title},existing
+        ):
+            return existing["key"]
         if existing["kind"]!=item.kind or existing["status"] not in OPEN:
             continue
         current=terms(existing["title"]+" "+existing["action"])
@@ -323,18 +350,27 @@ def candidate_key(item,standing):
     return item.key
 
 
-def apply(standing,proposal,event,timing,notify=True):
+def apply(standing,proposal,event,timing,notify=True,legacy=False):
     modified={}
     output=[]
     for change in proposal.changes:
-        key=candidate_key(change,standing)
+        key=candidate_key(change,standing,legacy=legacy)
         item=standing.get(key)
         source={"event":event.id,"label":event.source,"file":change.file,"quote":change.quote}
         if change.op in {"done","drop"}:
-            if item and item["status"] in OPEN:
-                item.update(status="done" if change.op=="done" else "dropped",
-                            closed_at=event.at.isoformat(),closed_by=source,digest_at=None)
-                modified[key]=item
+            if item:
+                equivalents=[item]
+                if not legacy:
+                    equivalents.extend(other for other in standing.values()
+                                       if other is not item and same_action(item,other))
+                for other in equivalents:
+                    if other["status"] in OPEN:
+                        other.update(status="done" if change.op=="done" else "dropped",
+                                     closed_at=event.at.isoformat(),closed_by=source,digest_at=None)
+                        modified[other["key"]]=other
+            continue
+        # Trusted replies settle existing work. A fresh request belongs to a worker report.
+        if not legacy and event.kind=="operator":
             continue
         if item is None:
             if change.op!="add" or not change.title.strip():
@@ -369,13 +405,17 @@ def apply(standing,proposal,event,timing,notify=True):
     return modified,output
 
 
-def clock(standing,event,timing):
+def clock(standing,event,timing,legacy=False):
     bumped={}
     notices=[]
     for key,item in standing.items():
         if item["status"] not in OPEN:
             continue
         due=datetime.fromisoformat(item["deadline"]) if item["deadline"] else None
+        if not legacy and due is not None and due<event.at:
+            item.update(status="expired",closed_at=event.at.isoformat(),digest_at=None)
+            bumped[key]=item
+            continue
         near=due is not None and timedelta(0)<=due-event.at<=NEAR
         last_digest=datetime.fromisoformat(item["digest_at"]) if item["digest_at"] else None
         if last_digest and event.at>=last_digest:
@@ -403,6 +443,7 @@ def commit(path,record):
 
 def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False):
     event.checked()
+    legacy=bool(tape and not tape.get("ledger_version"))
     path=root/"jobs"/event.topic
     started=time.monotonic()
     with locked(path):
@@ -431,7 +472,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
             emit("event",event_data)
             try:
                 if event.kind=="tick":
-                    changed,outgoing=clock(standing,event,timing)
+                    changed,outgoing=clock(standing,event,timing,legacy=legacy)
                     result["gate"]="clock"
                 elif event.kind=="reference":
                     result["gate"]="unverified_source_role"
@@ -457,7 +498,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                             client=make_model(identifier)
                         emit("model",identifier)
                         try:
-                            proposal=propose(root,path,run,event,standing,client,emit,trace and not replay)
+                            proposal=propose(root,path,run,event,standing,client,emit,trace and not replay,legacy=legacy)
                             if replay and (client.index!=len(client.frames) or proposal.model_dump(mode="json")!=replay["proposal"]):
                                 raise ValueError("Recorded proposal differs.")
                             return proposal
@@ -475,7 +516,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                             emit("escalation","uncertain_evidence")
                             plan=infer(SONNET,None)
                     emit("proposal",plan.model_dump(mode="json"))
-                    changed,outgoing=apply(standing,plan,event,timing,notify=not bootstrap)
+                    changed,outgoing=apply(standing,plan,event,timing,notify=not bootstrap,legacy=legacy)
                 result.update(changes=list(changed.values()),notices=outgoing)
             except Exception as error:
                 result.update(state="error",error=type(error).__name__)

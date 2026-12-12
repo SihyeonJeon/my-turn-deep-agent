@@ -108,7 +108,7 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
     return len(seeds),failures
 
 
-def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False):
+def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=()):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -137,6 +137,19 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 continue
         else:
             seeded=0
+        verified=sorted((e for e in owner_events if e.topic==thread["topic"]),key=lambda e:e.at)
+        for original in verified:
+            if original.kind!="operator":
+                raise ValueError("Verified owner input must have kind=operator.")
+            event=original.model_copy(update={
+                "at":max(original.at,stamp),
+                "job_label":thread.get("label",""),
+                "text":f"기록된 답변의 시각: {original.at.isoformat()}\n"+original.text[:4200],
+            })
+            result=run_event(state,event,model,timing=timing)
+            append(daily,{"kind":"verified_operator_event","topic":thread["topic"],
+                          "original_at":original.at.isoformat(),"result":result})
+            errors+=result["state"]=="error"
         for item in rows:
             key=fingerprint([item.get("runId"),item.get("role"),item.get("text")])
             versions[key]+=1
@@ -175,10 +188,15 @@ def main():
     parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
     parser.add_argument("--include-current",action="store_true")
     parser.add_argument("--seed-open",action="store_true")
+    parser.add_argument("--owner-events",type=Path)
     parser.add_argument("--limit",type=int,default=1000)
     args=parser.parse_args()
+    verified=[]
+    if args.owner_events:
+        verified=[Incoming.model_validate(row).checked() for row in json.loads(args.owner_events.read_text())]
     return run(json.loads(args.config.read_text()),args.output,args.timing,args.model,
-               include_current=args.include_current,limit=args.limit,seed_open=args.seed_open)
+               include_current=args.include_current,limit=args.limit,seed_open=args.seed_open,
+               owner_events=verified)
 
 
 if __name__=="__main__":

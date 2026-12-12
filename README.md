@@ -135,3 +135,5 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 ```
 
 T3 읽기 전용 모드는 알려진 스레드를 한 번 읽고 종료합니다. 새 대회는 저장된 현황이나 최근 메시지로 첫 목록을 채웁니다. 이때 과거 알림은 생략합니다. 연결된 대회는 `--seed-open`으로 현황 저장본을 추가할 수 있습니다. 출처 목록을 설정하면 인용된 페이지의 로컬 저장본을 첨부할 수 있습니다. 결과는 로컬의 `standing-list.md`, 일일 기록과 작업 파일에서 볼 수 있습니다.
+
+T3 CLI의 역할 표시는 작성자를 보증할 수 없습니다. 운영자의 답변을 검증했으면 `kind: operator`인 이벤트 JSON 배열을 `live_ledger.py --owner-events`에 전달하세요. 원래 답변 시각과 목록에 적용한 시각을 기록합니다.

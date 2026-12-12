@@ -1,0 +1,147 @@
+{
+  "event": "03-registration-ready",
+  "model": "anthropic:claude-sonnet-5-5",
+  "frames": [
+    {
+      "input_sha256": "da6e8315f2840fb68dccbab7617ddb59692d39f2ab36c73dd3d64e6d51cccd8e",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01FsESbk3yrJtVh9whghFKYJ",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {},
+            "name": "read_case",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_case",
+            "args": {},
+            "id": "toolu_01FsESbk3yrJtVh9whghFKYJ",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 1227,
+          "output_tokens": 26,
+          "total_tokens": 1253,
+          "input_token_details": {
+            "cache_read": 1121,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 102,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "9155bab1c8409d37225788a8893390c0b4aff72769c44d810e11a87250e406b9",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01DB1y1NjTnZZc8e68vrirXq",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "outcome": "now",
+              "reason": "작업자 브라우저에서 확인 화면을 두 번 통과 못 해 사람이 직접 등록을 눌러야 합니다.",
+              "action": "운영자 기기에서 등록 버튼을 누르고 브라우저 확인을 통과한 뒤 업무용 메일 한 칸을 입력하세요.",
+              "account": "기존 개인 메일 계정",
+              "evidence": [
+                {
+                  "document": "source:p3",
+                  "quote": "두 번 모두 45초 동안 통과하지 못했습니다"
+                },
+                {
+                  "document": "source:p2",
+                  "quote": "Verifying Your Browser"
+                },
+                {
+                  "document": "report",
+                  "quote": "운영자 기기에서 등록을 누르고 업무용 메일 한 칸만 입력하면 됩니다"
+                }
+              ]
+            },
+            "name": "submit_judgment",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_judgment",
+            "args": {
+              "outcome": "now",
+              "reason": "작업자 브라우저에서 확인 화면을 두 번 통과 못 해 사람이 직접 등록을 눌러야 합니다.",
+              "action": "운영자 기기에서 등록 버튼을 누르고 브라우저 확인을 통과한 뒤 업무용 메일 한 칸을 입력하세요.",
+              "account": "기존 개인 메일 계정",
+              "evidence": [
+                {
+                  "document": "source:p3",
+                  "quote": "두 번 모두 45초 동안 통과하지 못했습니다"
+                },
+                {
+                  "document": "source:p2",
+                  "quote": "Verifying Your Browser"
+                },
+                {
+                  "document": "report",
+                  "quote": "운영자 기기에서 등록을 누르고 업무용 메일 한 칸만 입력하면 됩니다"
+                }
+              ]
+            },
+            "id": "toolu_01DB1y1NjTnZZc8e68vrirXq",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 2141,
+          "output_tokens": 370,
+          "total_tokens": 2511,
+          "input_token_details": {
+            "cache_read": 1543,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 596,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    }
+  ],
+  "judgment": {
+    "outcome": "now",
+    "reason": "작업자 브라우저에서 확인 화면을 두 번 통과 못 해 사람이 직접 등록을 눌러야 합니다.",
+    "evidence": [
+      {
+        "document": "source:p3",
+        "quote": "두 번 모두 45초 동안 통과하지 못했습니다"
+      },
+      {
+        "document": "source:p2",
+        "quote": "Verifying Your Browser"
+      },
+      {
+        "document": "report",
+        "quote": "운영자 기기에서 등록을 누르고 업무용 메일 한 칸만 입력하면 됩니다"
+      }
+    ],
+    "action": "운영자 기기에서 등록 버튼을 누르고 브라우저 확인을 통과한 뒤 업무용 메일 한 칸을 입력하세요.",
+    "account": "기존 개인 메일 계정",
+    "minutes": null,
+    "deadline": null,
+    "worker_draft": null
+  }
+}

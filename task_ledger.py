@@ -28,6 +28,7 @@ Category = Literal["topic", "name", "account", "verify", "credit", "policy", "co
                    "publication", "submission", "design", "source", "pause", "infra",
                    "cleanup", "release", "video", "other"]
 KEY = r"^[a-z0-9][a-z0-9-]{0,79}$"
+KST = timezone(timedelta(hours=9))
 NEAR = timedelta(hours=24)
 OPEN = {"new", "waiting", "changed"}
 CANDIDATE = re.compile(
@@ -275,9 +276,9 @@ def deadline_found(due,opened):
 
 
 def next_digest(at):
-    if hour := next((x for x in (9,14,19) if x>at.hour),None):
-        return at.replace(hour=hour,minute=0,second=0,microsecond=0)
-    return (at+timedelta(days=1)).replace(hour=9,minute=0,second=0,microsecond=0)
+    local = at.astimezone(KST)
+    scheduled = local.replace(hour=19, minute=0, second=0, microsecond=0)
+    return scheduled if local <= scheduled else scheduled + timedelta(days=1)
 
 
 def render_notice(item, reason, event):

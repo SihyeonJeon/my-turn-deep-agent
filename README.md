@@ -119,7 +119,7 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 .venv/bin/python task_ledger.py list
 ```
 
-`--timing`은 준비 중인 일에 쓰입니다. `immediate`는 발견 즉시 알리고, `digest`는 모아보기에서 보여 주고, `wait`는 준비가 끝날 때까지 기다립니다. 예제는 시작부터 파일을 재생합니다. 녹화 한 건만 재생할 때는 그 전에 필요한 이벤트를 동일한 상태 폴더에 입력하세요.
+`--timing`은 준비 중인 일에 쓰입니다. `immediate`는 발견 즉시 알리고, 기본값 `digest`는 매일 19:00 KST 모아보기에서 보여 주고, `wait`는 준비가 끝날 때까지 기다립니다. 예제는 시작부터 파일을 재생합니다. 녹화 한 건만 재생할 때는 그 전에 필요한 이벤트를 동일한 상태 폴더에 입력하세요.
 
 ```sh
 .venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/01-coming-up.json
@@ -131,7 +131,7 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 회신 검토는 로컬 체크포인트에서 재개됩니다. 승인과 수정은 발송함에만 반영됩니다. 참가 신청이나 본인 인증의 완료는 운영자 응답이나 별도 완료 이벤트에 따릅니다.
 
 ```sh
-.venv/bin/python live_ledger.py private-thread-settings.json private-live-output/ --timing wait
+.venv/bin/python live_ledger.py private-thread-settings.json private-live-output/
 ```
 
 T3 읽기 전용 모드는 알려진 스레드를 한 번 읽고 종료합니다. 새 대회는 저장된 현황이나 최근 메시지로 첫 목록을 채웁니다. 이때 과거 알림은 생략합니다. 연결된 대회는 `--seed-open`으로 현황 저장본을 추가할 수 있습니다. 출처 목록을 설정하면 인용된 페이지의 로컬 저장본을 첨부할 수 있습니다. 결과는 로컬의 `standing-list.md`, 일일 기록과 작업 파일에서 볼 수 있습니다.

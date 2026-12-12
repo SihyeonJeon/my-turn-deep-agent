@@ -34,6 +34,7 @@ OPEN = {"new", "waiting", "changed"}
 CANDIDATE = re.compile(
     r"운영자|창업자|본인|사람 인증|승인(?:을|이|해| 요청)|시한|마감|기한|결재|선택해|답[이을]|"
     r"부탁|동의|직접.{0,16}(?:주세요|필요)|공개 전환|제출 준비|팀명|등록.*(?:막|실패)|"
+    r"선택하려면.{0,25}번호|진행할 방향을.{0,25}알려|(?:candidate|option).{0,18}(?:your pick|to choose)|"
     r"(?:human|operator|founder|approve|approval|your (?:call|account|choice)|"
     r"deadline|ready for (?:review|submission)|waiting on|verification|consent)", re.I
 )
@@ -144,18 +145,25 @@ def files_for(root,path,run,event,standing):
     for item in standing.values():
         if item["status"] in OPEN:
             files[f"/items/{item['key']}.json"]=json.dumps(item,ensure_ascii=False,indent=1)[:5000]
-    prior=sorted((path/"events").glob("*.json"),key=lambda f:f.name,reverse=True)[:24 if event.job_label else 16]
-    words=terms(event.text)
-    hits=[]
-    for f in prior:
+    prior=[]
+    for f in sorted((path/"events").glob("*.json"), reverse=True):
         row=load(f)
         if row["kind"] in {"tick", "reference"}:
             continue
+        prior.append(row)
+        if len(prior)==(24 if event.job_label else 16):
+            break
+    words=terms(event.text)
+    hits=[]
+    for n,row in enumerate(prior):
         tokens=terms(row["text"])
         score=len(words & tokens)/max(1,len(words | tokens))
         if score>0 or row["kind"]=="operator":
-            hits.append((score+(0.06 if row["kind"]=="operator" else 0),f.name,row))
-    for n,(_,_,row) in enumerate(sorted(hits,reverse=True)[:5],1):
+            hits.append((score+(0.06 if row["kind"]=="operator" else 0),-n,row))
+    latest=next((row for row in prior if row["kind"]=="operator" or len(row["text"].strip())>=100),None)
+    selected=[latest] if latest else []
+    selected.extend(row for _,_,row in sorted(hits,reverse=True) if row is not latest)
+    for n,row in enumerate(selected[:5],1):
         files[f"/history/{n:02d}-{row['kind']}.txt"]=f"{row['at']} · {row['source']}\n"+row["text"][:1450]
     packet=Packet(id=event.id,topic=event.topic,at=event.at,
                   report={"title":"보고","text":event.text or "시간 점검"},

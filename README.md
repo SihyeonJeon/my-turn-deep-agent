@@ -123,6 +123,8 @@ RUN=$("$PYTHON" workspace.py --state "$STATE" recorded scenarios-workspace/rejec
 
 ```sh
 .venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/01-coming-up.json
+.venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/02-same-report.json
+.venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/03-digest-tick.json
 .venv/bin/python task_ledger.py --state runs/review-ledger recorded ledger-examples/04-page-and-ready.json
 .venv/bin/python task_ledger.py --state runs/review-ledger review-item festival-team choose-public-team-name
 .venv/bin/python task_ledger.py --state runs/review-ledger review RUN_ID reject

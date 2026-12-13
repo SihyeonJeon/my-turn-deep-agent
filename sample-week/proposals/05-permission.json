@@ -1,14 +1,14 @@
 {
   "event": "05-permission",
-  "ledger_version": 2,
+  "ledger_version": 3,
   "model": "anthropic:claude-sonnet-5-5",
   "frames": [
     {
-      "input_sha256": "88412aab8f6c0fadfa78a82321d518ea0b24425c69e4e18b511870b82fca6648",
+      "input_sha256": "6e2e2cae1ed3e5b5e339184648c6ae57ba5f8a874406d13cf04fe18d85fd4a4e",
       "output": {
         "content": [
           {
-            "id": "toolu_01WxptehAWN9SqQTwpskUfgB",
+            "id": "toolu_01FtK6rNLYBt39rZXqwvkH9m",
             "caller": {
               "type": "direct"
             },
@@ -16,17 +16,16 @@
               "changes": [
                 {
                   "key": "approve-reverse-photo-use",
-                  "kind": "submission",
+                  "kind": "policy",
                   "op": "add",
                   "quote": "지도에 실린 그 사진의 원본 사용을 승인해 주세요.",
-                  "title": "지도 뒷면 원본 사진 사용 승인",
-                  "action": "지도 뒷면에 실리는 소유자 아카이브 원본 사진의 사용을 승인할지 결정",
-                  "blocker": "운영자 승인 전에는 배포 PDF 인쇄소 전달 및 배포 시작 불가",
+                  "title": "뒷면 원본 사진 사용 승인",
+                  "action": "지도 뒷면에 실린 소유자 보관 원본 사진의 사용을 승인할지 결정 (승인 전 배포 시작 불가)",
                   "readiness": "ready",
                   "material": false
                 }
               ],
-              "rationale": "보고서가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포를 시작할 수 없다고 했습니다."
+              "rationale": "작업자가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포 PDF를 시작할 수 없음."
             },
             "name": "submit_changes",
             "type": "tool_use",
@@ -40,31 +39,30 @@
               "changes": [
                 {
                   "key": "approve-reverse-photo-use",
-                  "kind": "submission",
+                  "kind": "policy",
                   "op": "add",
                   "quote": "지도에 실린 그 사진의 원본 사용을 승인해 주세요.",
-                  "title": "지도 뒷면 원본 사진 사용 승인",
-                  "action": "지도 뒷면에 실리는 소유자 아카이브 원본 사진의 사용을 승인할지 결정",
-                  "blocker": "운영자 승인 전에는 배포 PDF 인쇄소 전달 및 배포 시작 불가",
+                  "title": "뒷면 원본 사진 사용 승인",
+                  "action": "지도 뒷면에 실린 소유자 보관 원본 사진의 사용을 승인할지 결정 (승인 전 배포 시작 불가)",
                   "readiness": "ready",
                   "material": false
                 }
               ],
-              "rationale": "보고서가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포를 시작할 수 없다고 했습니다."
+              "rationale": "작업자가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포 PDF를 시작할 수 없음."
             },
-            "id": "toolu_01WxptehAWN9SqQTwpskUfgB",
+            "id": "toolu_01FtK6rNLYBt39rZXqwvkH9m",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 3215,
-          "output_tokens": 326,
-          "total_tokens": 3541,
+          "input_tokens": 3414,
+          "output_tokens": 291,
+          "total_tokens": 3705,
           "input_token_details": {
-            "cache_read": 3211,
+            "cache_read": 2951,
             "cache_creation": 0,
-            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_5m_input_tokens": 459,
             "ephemeral_1h_input_tokens": 0
           },
           "output_token_details": {
@@ -78,19 +76,19 @@
     "changes": [
       {
         "key": "approve-reverse-photo-use",
-        "kind": "submission",
+        "kind": "policy",
         "op": "add",
-        "title": "지도 뒷면 원본 사진 사용 승인",
-        "action": "지도 뒷면에 실리는 소유자 아카이브 원본 사진의 사용을 승인할지 결정",
+        "title": "뒷면 원본 사진 사용 승인",
+        "action": "지도 뒷면에 실린 소유자 보관 원본 사진의 사용을 승인할지 결정 (승인 전 배포 시작 불가)",
         "readiness": "ready",
         "deadline": null,
-        "blocker": "운영자 승인 전에는 배포 PDF 인쇄소 전달 및 배포 시작 불가",
+        "blocker": null,
         "material": false,
         "file": "/report.txt",
         "quote": "지도에 실린 그 사진의 원본 사용을 승인해 주세요."
       }
     ],
-    "rationale": "보고서가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포를 시작할 수 없다고 했습니다.",
+    "rationale": "작업자가 뒷면 사진 원본 사용에 대한 운영자 승인을 명시적으로 요청했고, 승인 전에는 배포 PDF를 시작할 수 없음.",
     "uncertain": false
   }
 }

@@ -2,8 +2,8 @@
   "at": "2027-02-18T15:15:00+09:00",
   "changes": [
     {
-      "action": "입구 표지 문안 A안 또는 B안 중 하나를 확정",
-      "blocker": "확정 전에는 인쇄소에 원본을 넘길 수 없음",
+      "action": "입구 표지 최종 문안으로 A안(망원경 대기 줄 안내) 또는 B안(입장 방법 안내) 중 하나를 확정",
+      "blocker": null,
       "closed_at": "2027-02-18T15:15:00+09:00",
       "closed_by": {
         "event": "13-choice",
@@ -42,11 +42,11 @@
   "topic": "starhall",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 5919,
+      "cached_input_tokens": 6291,
       "calls": 2,
-      "estimated_usd": 0.005721899999999999,
-      "input_tokens": 6874,
-      "output_tokens": 322,
+      "estimated_usd": 0.0062551,
+      "input_tokens": 7354,
+      "output_tokens": 350,
       "reported_calls": 2
     }
   }

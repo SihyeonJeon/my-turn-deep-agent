@@ -1,14 +1,14 @@
 {
   "event": "01-sign",
-  "ledger_version": 2,
+  "ledger_version": 3,
   "model": "anthropic:claude-sonnet-5-5",
   "frames": [
     {
-      "input_sha256": "2ff08b5c7d113a488958974c27ee72d258534085ac28669b759a6c1b1656f66e",
+      "input_sha256": "2cc35248b0c8cde26588f01373218715c99040aed9eefd570ac8618b76305677",
       "output": {
         "content": [
           {
-            "id": "toolu_01Vy4nweGqZRuz9p31gPDn8D",
+            "id": "toolu_011P9TUyLRxxJL9Z3EejsvMH",
             "caller": {
               "type": "direct"
             },
@@ -18,16 +18,15 @@
                   "key": "entrance-sign-final-copy",
                   "kind": "design",
                   "op": "add",
-                  "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
                   "title": "입구 표지 최종 문안 A/B안 확정",
-                  "action": "입구 표지 문안 A안 또는 B안 중 하나를 확정",
-                  "readiness": "ready",
-                  "blocker": "확정 전에는 인쇄소에 원본을 넘길 수 없음",
+                  "action": "입구 표지 최종 문안으로 A안(망원경 대기 줄 안내) 또는 B안(입장 방법 안내) 중 하나를 확정",
+                  "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
                   "file": "/report.txt",
+                  "readiness": "ready",
                   "material": true
                 }
               ],
-              "rationale": "작업자가 운영자에게 A/B 문안 확정을 명시적으로 요청했고 인쇄 진행이 이에 달려 있음."
+              "rationale": "보고서가 운영자에게 A/B 중 하나의 확정을 명시적으로 요청했고 확정 전에는 인쇄소에 원본을 넘길 수 없습니다."
             },
             "name": "submit_changes",
             "type": "tool_use",
@@ -43,28 +42,27 @@
                   "key": "entrance-sign-final-copy",
                   "kind": "design",
                   "op": "add",
-                  "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
                   "title": "입구 표지 최종 문안 A/B안 확정",
-                  "action": "입구 표지 문안 A안 또는 B안 중 하나를 확정",
-                  "readiness": "ready",
-                  "blocker": "확정 전에는 인쇄소에 원본을 넘길 수 없음",
+                  "action": "입구 표지 최종 문안으로 A안(망원경 대기 줄 안내) 또는 B안(입장 방법 안내) 중 하나를 확정",
+                  "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
                   "file": "/report.txt",
+                  "readiness": "ready",
                   "material": true
                 }
               ],
-              "rationale": "작업자가 운영자에게 A/B 문안 확정을 명시적으로 요청했고 인쇄 진행이 이에 달려 있음."
+              "rationale": "보고서가 운영자에게 A/B 중 하나의 확정을 명시적으로 요청했고 확정 전에는 인쇄소에 원본을 넘길 수 없습니다."
             },
-            "id": "toolu_01Vy4nweGqZRuz9p31gPDn8D",
+            "id": "toolu_011P9TUyLRxxJL9Z3EejsvMH",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 3415,
-          "output_tokens": 305,
-          "total_tokens": 3720,
+          "input_tokens": 3614,
+          "output_tokens": 316,
+          "total_tokens": 3930,
           "input_token_details": {
-            "cache_read": 2752,
+            "cache_read": 2951,
             "cache_creation": 0,
             "ephemeral_5m_input_tokens": 659,
             "ephemeral_1h_input_tokens": 0
@@ -83,16 +81,16 @@
         "kind": "design",
         "op": "add",
         "title": "입구 표지 최종 문안 A/B안 확정",
-        "action": "입구 표지 문안 A안 또는 B안 중 하나를 확정",
+        "action": "입구 표지 최종 문안으로 A안(망원경 대기 줄 안내) 또는 B안(입장 방법 안내) 중 하나를 확정",
         "readiness": "ready",
         "deadline": null,
-        "blocker": "확정 전에는 인쇄소에 원본을 넘길 수 없음",
+        "blocker": null,
         "material": true,
         "file": "/report.txt",
         "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요."
       }
     ],
-    "rationale": "작업자가 운영자에게 A/B 문안 확정을 명시적으로 요청했고 인쇄 진행이 이에 달려 있음.",
+    "rationale": "보고서가 운영자에게 A/B 중 하나의 확정을 명시적으로 요청했고 확정 전에는 인쇄소에 원본을 넘길 수 없습니다.",
     "uncertain": false
   }
 }

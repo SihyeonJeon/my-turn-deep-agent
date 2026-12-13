@@ -8,11 +8,11 @@
   "topic": "paperforest",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 2752,
+      "cached_input_tokens": 2951,
       "calls": 1,
-      "estimated_usd": 0.0028732,
-      "input_tokens": 3321,
-      "output_tokens": 146,
+      "estimated_usd": 0.0031931,
+      "input_tokens": 3520,
+      "output_tokens": 176,
       "reported_calls": 1
     }
   }

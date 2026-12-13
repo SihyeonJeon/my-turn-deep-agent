@@ -2,7 +2,7 @@
   "at": "2027-02-20T10:15:00+09:00",
   "changes": [
     {
-      "action": "발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다",
+      "action": "발주자 계정에서 최종 PDF를 마감 전에 직접 최종 제출",
       "blocker": null,
       "closed_at": "2027-02-20T10:15:00+09:00",
       "closed_by": {
@@ -42,12 +42,12 @@
   "topic": "windmap",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 2752,
-      "calls": 1,
-      "estimated_usd": 0.0036591999999999996,
-      "input_tokens": 3249,
-      "output_tokens": 239,
-      "reported_calls": 1
+      "cached_input_tokens": 6395,
+      "calls": 2,
+      "estimated_usd": 0.0055855,
+      "input_tokens": 7228,
+      "output_tokens": 328,
+      "reported_calls": 2
     }
   }
 }

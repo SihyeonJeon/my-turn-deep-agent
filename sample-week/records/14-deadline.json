@@ -2,7 +2,7 @@
   "at": "2027-02-19T15:40:00+09:00",
   "changes": [
     {
-      "action": "발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다",
+      "action": "발주자 계정에서 최종 PDF를 마감 전에 직접 최종 제출",
       "blocker": null,
       "deadline": "2027-02-19T16:00:00+09:00",
       "digest_at": null,
@@ -40,7 +40,7 @@
         "event": "notice-17cfc26480972253335c4695",
         "item": "windmap-final-submit",
         "reason": "near",
-        "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
+        "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 최종 PDF를 마감 전에 직접 최종 제출 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
       },
       "state": "notified"
     }
@@ -52,19 +52,19 @@
       "event": "notice-17cfc26480972253335c4695",
       "item": "windmap-final-submit",
       "reason": "near",
-      "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 인쇄소 최종 제출 버튼을 직접 누른다 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
+      "text": "기한 임박 · 바람골 지도 최종본 인쇄소 최종 제출\n발주자 계정에서 최종 PDF를 마감 전에 직접 최종 제출 · 2027-02-19T16:00:00+09:00\n“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”"
     }
   ],
   "state": "ok",
   "topic": "windmap",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 6761,
-      "calls": 2,
-      "estimated_usd": 0.0088701,
-      "input_tokens": 8663,
-      "output_tokens": 439,
-      "reported_calls": 2
+      "cached_input_tokens": 2951,
+      "calls": 1,
+      "estimated_usd": 0.0055371000000000005,
+      "input_tokens": 4212,
+      "output_tokens": 272,
+      "reported_calls": 1
     }
   }
 }

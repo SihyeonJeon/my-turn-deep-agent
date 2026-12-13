@@ -8,11 +8,11 @@
   "topic": "starhall",
   "usage": {
     "anthropic:claude-sonnet-5-5": {
-      "cached_input_tokens": 6059,
+      "cached_input_tokens": 6431,
       "calls": 2,
-      "estimated_usd": 0.004485899999999999,
-      "input_tokens": 7154,
-      "output_tokens": 169,
+      "estimated_usd": 0.004551100000000001,
+      "input_tokens": 7500,
+      "output_tokens": 177,
       "reported_calls": 2
     }
   }

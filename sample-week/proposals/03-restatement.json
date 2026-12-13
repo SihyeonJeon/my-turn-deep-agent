@@ -1,14 +1,14 @@
 {
   "event": "03-restatement",
-  "ledger_version": 2,
+  "ledger_version": 3,
   "model": "anthropic:claude-sonnet-5-5",
   "frames": [
     {
-      "input_sha256": "b4e80adf4019ba2f8f874b03cce541329c186f3af2e1dada865dfd3809568eff",
+      "input_sha256": "bdf8c3b12943a053523f16b333e479c0e369f62d0f5ca73fbfd506987d748324",
       "output": {
         "content": [
           {
-            "id": "toolu_01JmxGMXru4MSBBDrjyJKR8h",
+            "id": "toolu_017nVjLyHPa3MR8x7FqmFYvS",
             "caller": {
               "type": "direct"
             },
@@ -26,19 +26,19 @@
             "args": {
               "file_path": "/history/02-worker.txt"
             },
-            "id": "toolu_01JmxGMXru4MSBBDrjyJKR8h",
+            "id": "toolu_017nVjLyHPa3MR8x7FqmFYvS",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 3311,
+          "input_tokens": 3484,
           "output_tokens": 58,
-          "total_tokens": 3369,
+          "total_tokens": 3542,
           "input_token_details": {
-            "cache_read": 2752,
+            "cache_read": 2951,
             "cache_creation": 0,
-            "ephemeral_5m_input_tokens": 555,
+            "ephemeral_5m_input_tokens": 529,
             "ephemeral_1h_input_tokens": 0
           },
           "output_token_details": {
@@ -48,20 +48,20 @@
       }
     },
     {
-      "input_sha256": "de0e78a76c5e68539a523db386166adbc92058a2612c26b233cdcb03da3302d7",
+      "input_sha256": "db14f3bf4e628fe85898019e90adde85873f60f9ecdaa1f3348b46e5c1a29f89",
       "output": {
         "content": [
           {
-            "text": "Nothing changes: the choice is still pending.",
+            "text": "Nothing changed; the item is still unresolved.",
             "type": "text"
           },
           {
-            "id": "toolu_01Les85VKjTMLyaMxRP5JhZ6",
+            "id": "toolu_01BA6fLBbA7kToyZZTvBaNgf",
             "caller": {
               "type": "direct"
             },
             "input": {
-              "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다."
+              "rationale": "입구 표지 A/B 선택은 아직 미해결이며 새 시안이나 일정 변경이 없어 변경 사항이 없습니다."
             },
             "name": "submit_changes",
             "type": "tool_use",
@@ -72,19 +72,19 @@
           {
             "name": "submit_changes",
             "args": {
-              "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다."
+              "rationale": "입구 표지 A/B 선택은 아직 미해결이며 새 시안이나 일정 변경이 없어 변경 사항이 없습니다."
             },
-            "id": "toolu_01Les85VKjTMLyaMxRP5JhZ6",
+            "id": "toolu_01BA6fLBbA7kToyZZTvBaNgf",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 3843,
-          "output_tokens": 111,
-          "total_tokens": 3954,
+          "input_tokens": 4016,
+          "output_tokens": 119,
+          "total_tokens": 4135,
           "input_token_details": {
-            "cache_read": 3307,
+            "cache_read": 3480,
             "cache_creation": 0,
             "ephemeral_5m_input_tokens": 534,
             "ephemeral_1h_input_tokens": 0
@@ -98,7 +98,7 @@
   ],
   "proposal": {
     "changes": [],
-    "rationale": "입구 표지 A/B안 선택은 아직 미해결이며 새 변경이 없어 변경 사항이 없습니다.",
+    "rationale": "입구 표지 A/B 선택은 아직 미해결이며 새 시안이나 일정 변경이 없어 변경 사항이 없습니다.",
     "uncertain": false
   }
 }

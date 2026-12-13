@@ -7,9 +7,9 @@
           {
             "name": "dispatch",
             "args": {
-              "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“공개용 최종 파일의 공개 배포를 승인할지 결정”"
+              "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“종이숲 소리 기록 공개본의 공개 여부를 승인한다. 승인 전에는 배포가 시작되지 않는다.”"
             },
-            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다. 검토 대상은 다음과 같습니다.\\n“공개용 최종 파일의 공개 배포를 승인할지 결정”'}"
+            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다. 검토 대상은 다음과 같습니다.\\n“종이숲 소리 기록 공개본의 공개 여부를 승인한다. 승인 전에는 배포가 시작되지 않는다.”'}"
           }
         ],
         "review_configs": [
@@ -37,7 +37,7 @@
   {
     "kind": "outbox",
     "data": {
-      "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“공개용 최종 파일의 공개 배포를 승인할지 결정”",
+      "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“종이숲 소리 기록 공개본의 공개 여부를 승인한다. 승인 전에는 배포가 시작되지 않는다.”",
       "local": true
     }
   },

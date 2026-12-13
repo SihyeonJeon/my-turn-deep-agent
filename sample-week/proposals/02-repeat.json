@@ -1,5 +1,5 @@
 {
   "event": "02-repeat",
-  "ledger_version": 2,
+  "ledger_version": 3,
   "gate": "exact_repeat"
 }

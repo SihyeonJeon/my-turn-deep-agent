@@ -276,11 +276,11 @@ def propose(root,path,run,event,standing,model,emit,trace,legacy=False,current=T
         final_turn=current and calls>=6
         names={"submit_changes"} if final_turn else {"read_file","glob","submit_changes"}
         available=[t for t in req.tools if getattr(t,"name","") in names]
-        system=SystemMessage(content=prompt)
+        final_prompt="\nLookup is complete. Submit your grounded changes now using submit_changes."
+        system=SystemMessage(content=prompt+(final_prompt if final_turn else ""))
         messages=[message_input(x) for x in [system,*req.messages]]
         emit("model_input",{"messages":messages,"tools":[t.name for t in available]})
-        overrides={"tool_choice":"submit_changes"} if final_turn else {}
-        output=handler(req.override(system_message=system,tools=available,**overrides))
+        output=handler(req.override(system_message=system,tools=available))
         for m in output.result:
             if isinstance(m,AIMessage):
                 keys=("content","tool_calls","invalid_tool_calls","usage_metadata")

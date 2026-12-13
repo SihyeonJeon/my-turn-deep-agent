@@ -647,7 +647,7 @@ def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
-    from notice_policy import drain, job_notices, register, timing_value
+    from notice_policy import delivery_messages, drain, job_notices, register, timing_value
     from preferences import DEFAULT_FILE, read_preferences
     from ledger_view import event_line, excerpt, standing_text
     from slack_intake import SlackReport, render_unassigned, route_report
@@ -714,7 +714,21 @@ def main():
     unassigned_path=opts.state/"unassigned-slack"
     errors=False
     legacy_stream=False
-    for event,path in packets:
+    delivery_times = preferences.active_delivery_times
+
+    def check_batch(at, index):
+        if not delivery_times or legacy_stream or (
+            index + 1 < len(packets) and packets[index + 1][0].at == at
+        ):
+            return {}, []
+        snapshot = {"at": at.astimezone(KST).isoformat(), "jobs": list_jobs(opts.state)}
+        checks = {topic: drain(opts.state, topic, at, timing, preferences.quiet_hours, delivery_times)
+                  for topic in snapshot["jobs"]}
+        return checks, delivery_messages(checks, snapshot, labels,
+                                         unassigned=sum(1 for _ in unassigned_path.glob("*.json")))
+
+    ends_with_batch = False
+    for index, (event, path) in enumerate(packets):
         if isinstance(event,SlackReport):
             assert_clean(event.text)
             # The file runner has no linked Slack threads. Keep this source
@@ -723,12 +737,16 @@ def main():
             report={**event.model_dump(mode="json"),"topic":topic,"unassigned_tag":tag}
             trace=unassigned_path/f"{event.id}.json"
             save(trace,report)
+            _, notices = check_batch(event.at, index)
+            ends_with_batch = any(notice["reason"] == "batch" for notice in notices)
             if json_view:
                 print(encode({"event":event.id,"at":report["at"],"topic":topic,"state":"unassigned","trace":str(trace),
-                              "gate":"unassigned","unassigned_tag":tag,"notices":[],"changes":[]}),flush=True)
+                              "gate":"unassigned","unassigned_tag":tag,"notices":notices,"changes":[]}),flush=True)
             else:
                 detail=excerpt(event.text.lstrip().removeprefix(tag))
                 print(f"{event.at.astimezone(KST):%m/%d %H:%M} · {tag} · {detail} → 배정 보류",flush=True)
+                for notice in notices:
+                    print(notice["text"], flush=True)
             continue
         if event.job_label:
             labels[event.topic]=event.job_label
@@ -745,9 +763,15 @@ def main():
                          trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)
-            checks=drain(opts.state,event.topic,event.at,timing,preferences.quiet_hours)
-            result["notice_checks"]=checks
-            result["notices"]=job_notices(event.topic,event.job_label,event.at,checks)
+            if not delivery_times:
+                checks=drain(opts.state,event.topic,event.at,timing,preferences.quiet_hours)
+                result["notice_checks"]=checks
+                result["notices"]=job_notices(event.topic,event.job_label,event.at,checks)
+        if delivery_times and not legacy_stream:
+            checks, notices = check_batch(event.at, index)
+            result["notice_checks"] = [{**check, "topic": topic} for topic, rows in checks.items() for check in rows]
+            result["notices"] = notices
+        ends_with_batch = any(notice["reason"] == "batch" for notice in result["notices"])
         errors|=result["state"]=="error"
         if json_view:
             print(encode(result),flush=True)
@@ -755,7 +779,7 @@ def main():
             print(event_line(event,result,timing),flush=True)
             for notice in result["notices"]:
                 print(notice["text"],flush=True)
-    if not json_view and packets:
+    if not json_view and packets and not ends_with_batch:
         snapshot={"at":packets[-1][0].at.astimezone(KST).isoformat(),"jobs":list_jobs(opts.state)}
         print("\n"+standing_text(snapshot,labels,markdown=False),end="")
         unassigned=[load(path) for path in sorted(unassigned_path.glob("*.json"))]

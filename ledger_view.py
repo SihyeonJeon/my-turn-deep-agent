@@ -36,7 +36,7 @@ def event_line(event, result, timing):
         if any(row["status"]=="expired" for row in changes):
             labels.append("기한 지남")
         if notices:
-            labels.append("기한이 가까워 바로 알림" if any(row.get("deadline_override") for row in checks)
+            labels.append("기한이 가까워 바로 알림" if any(row.get("deadline_override") or row.get("delivery_deadline_override") for row in checks)
                           else "알림 기록")
         elif labels and any(row["status"] in {"new","waiting","changed"} for row in changes):
             if ":" in timing:
@@ -47,6 +47,8 @@ def event_line(event, result, timing):
             labels.append("운영자가 스레드에 글을 써 알림 생략")
         if any(row["state"]=="quiet_held" for row in checks):
             labels.append("알림 제한 시간까지 보류")
+        if any(row["state"]=="batch_held" for row in checks):
+            labels.append("모아 알릴 때까지 보류")
     detail=excerpt(event.text)
     job=event.job_label or event.topic
     at=event.at.astimezone(KST)
@@ -57,7 +59,7 @@ def event_line(event, result, timing):
     return f"{at:%m/%d %H:%M} · {job} · {incoming} → {action}"
 
 
-def standing_text(snapshot, labels, *, markdown=True):
+def standing_text(snapshot, labels, *, markdown=True, counts_only=False, unassigned=0):
     lines=[f"{'# ' if markdown else ''}{snapshot['at'][:10]} · 남은 일", ""]
     found=False
     for topic, tasks in snapshot["jobs"].items():
@@ -81,7 +83,7 @@ def standing_text(snapshot, labels, *, markdown=True):
                     ("언제까지",review["by_when"],review["deadline_evidence"]),
                     ("작업자 진행안",review["worker_default"],review["default_evidence"]),
                 ):
-                    lines.append(f"  - {label} · {value} · “{citation['quote']}”" if citation else f"  - {label} · 자료 없음")
+                    lines.append(f"  - {label} · {value} · “{citation['quote']}”" if citation else f"  - {label} · 인용 없음")
             else:
                 lines.append(f"  “{item['source']['quote']}”")
         if defaults:
@@ -93,6 +95,9 @@ def standing_text(snapshot, labels, *, markdown=True):
         lines.append("")
     if not found:
         lines.extend(["남은 일 0건",""])
+    if counts_only:
+        lines.extend([f"읽지 못한 보고 {len(snapshot.get('unread', []))}건", f"배정 보류 {unassigned}건"])
+        return "\n".join(lines)+"\n"
     if unread:=snapshot.get("unread"):
         lines.extend([f"{'## ' if markdown else ''}읽지 못한 보고 {len(unread)}건",""])
         for report in unread:

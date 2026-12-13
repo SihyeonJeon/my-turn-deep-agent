@@ -1,9 +1,9 @@
 """Queue, check, and record notices from the local task ledger."""
 import re
 from datetime import datetime, timedelta
-from pathlib import Path
 
 from agent import fingerprint
+from ledger_view import standing_text
 from task_ledger import Incoming, KST, OPEN, items, load, locked, notice_deadline, render_notice, save
 
 
@@ -15,15 +15,22 @@ def timing_value(value):
     raise ValueError("Use a number of minutes or a KST clock time (HH:MM).")
 
 
+def next_delivery(due, slots):
+    local = due.astimezone(KST)
+    times = []
+    for slot in slots:
+        hour, minute = map(int, slot.split(":"))
+        same_day = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
+        times.append(same_day if same_day >= local else same_day + timedelta(days=1))
+    return min(times)
+
+
 def schedule_for(item, timing):
     start = datetime.fromisoformat(item["updated"])
     if item.get("not_before"):
         start=max(start,datetime.fromisoformat(item["not_before"]))
     if ":" in timing:
-        hour, minute = map(int, timing.split(":"))
-        local = start.astimezone(KST)
-        due = local.replace(hour=hour, minute=minute, second=0, microsecond=0)
-        return (due if due>=local else due+timedelta(days=1)), False
+        return next_delivery(start, [timing]), False
     end = start+timedelta(minutes=int(timing))
     limit = datetime.fromisoformat(item["deadline"]) if item.get("deadline") else None
     return (start, True) if limit and start<=limit<=end else (end, False)
@@ -63,7 +70,7 @@ def register(root, event, result):
                     save(entry,{"key":item["key"],"updated":item["updated"]})
 
 
-def drain(root, topic, at, timing, quiet_hours=None):
+def drain(root, topic, at, timing, quiet_hours=None, deliver_at=()):
     """Record due revisions that are still open and have no verified owner activity."""
     path=root/"jobs"/topic
     sent=[]
@@ -91,6 +98,8 @@ def drain(root, topic, at, timing, quiet_hours=None):
             verdict={"key":row["key"],"checked_at":at.isoformat()}
             if row.get("held_until"):
                 verdict.update(held_until=row["held_until"],due_before_quiet_hours=row["due_before_quiet_hours"])
+            if row.get("held_until_delivery"):
+                verdict["held_until_delivery"] = row["held_until_delivery"]
             if item is None or item["status"] not in OPEN or item["updated"]!=row["updated"]:
                 verdict["state"]="settled_or_revised"
             else:
@@ -109,9 +118,19 @@ def drain(root, topic, at, timing, quiet_hours=None):
                                          "due_before_quiet_hours":row["due_before_quiet_hours"]})
                         continue
                     due=release
+                batch_at = next_delivery(due, deliver_at) if deliver_at else None
+                delivery_override = bool(batch_at and deadline and deadline < batch_at)
+                if batch_at and not delivery_override:
+                    due = batch_at
+                    if at < due and not (not override and any(start <= time <= at for time in verified_activity)):
+                        if row.get("held_until_delivery") != due.isoformat():
+                            row["held_until_delivery"] = due.isoformat()
+                            save(entry, row)
+                            sent.append({**verdict, "state": "batch_held", "held_until_delivery": due.isoformat()})
+                        continue
                 if deadline and deadline<at:
                     verdict["state"]="expired"
-                elif not override and any(start<=time<=due for time in verified_activity):
+                elif not override and any(start<=time<=min(at,due) for time in verified_activity):
                     verdict["state"]="owner_active"
                 elif override and (item["key"],deadline) in near_deadlines:
                     verdict["state"]="deadline_already_notified"
@@ -119,6 +138,11 @@ def drain(root, topic, at, timing, quiet_hours=None):
                     tick=Incoming(id="notice-"+entry.stem,topic=topic,at=at,kind="tick",text="")
                     reason="near" if override else ("new" if item["updated"]==item["since"] else "changed")
                     verdict.update(state="notified",deadline_override=override,notice=render_notice(item,reason,tick))
+                    if batch_at:
+                        if delivery_override:
+                            verdict["delivery_deadline_override"] = True
+                        else:
+                            verdict["batch_at"] = batch_at.isoformat()
                     if override:
                         near_deadlines.add((item["key"],deadline))
             save(done,verdict)
@@ -139,3 +163,34 @@ def job_notices(topic, label, at, checks):
         "text":f"{label or topic} · 알림 {len(notices)}건\n\n"+"\n\n".join(row["text"] for row in notices),
     }
     return [bundle]
+
+
+def delivery_messages(checks_by_topic, snapshot, labels, *, unassigned=0):
+    """Collect item receipts for one check into urgent job messages and scheduled batches."""
+    at = datetime.fromisoformat(snapshot["at"])
+    batches = {}
+    messages = []
+    for topic, checks in checks_by_topic.items():
+        direct = []
+        for check in checks:
+            if "notice" not in check:
+                continue
+            if slot := check.get("batch_at"):
+                batches.setdefault(slot, {}).setdefault(topic, []).append(check)
+            else:
+                direct.append(check)
+        messages.extend(job_notices(topic, labels.get(topic), at, direct))
+    for slot, topics in sorted(batches.items()):
+        heading = datetime.fromisoformat(slot).strftime("%m/%d %H:%M")
+        groups = []
+        for topic, checks in sorted(topics.items()):
+            notices = [check["notice"] for check in checks]
+            groups.append({"topic": topic, "label": labels.get(topic, topic), "notices": notices})
+        sections = [f"{group['label']}\n\n" + "\n\n".join(n["text"] for n in group["notices"])
+                    for group in groups]
+        body = "\n\n".join([f"{heading} · 모아 보는 알림", *sections,
+                             standing_text(snapshot, labels, markdown=False, counts_only=True,
+                                           unassigned=unassigned).strip()])
+        messages.append({"reason": "batch", "at": snapshot["at"], "batch_at": slot,
+                         "jobs": groups, "text": body})
+    return messages

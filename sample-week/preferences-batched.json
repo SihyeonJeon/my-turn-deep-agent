@@ -1,0 +1,10 @@
+{
+  "wait_minutes": 30,
+  "quiet_hours": {
+    "start": "03:00",
+    "end": "09:00"
+  },
+  "deliver_at": [
+    "19:00"
+  ]
+}

@@ -12,7 +12,7 @@ from agent import fingerprint
 from live_dogfood import RELAY_HEADERS, RULES, append, saved_sources, thread_messages
 from ledger_view import standing_text
 from redact import screen
-from notice_policy import drain, job_notices, register, timing_value
+from notice_policy import delivery_messages, drain, job_notices, register, timing_value
 from preferences import DEFAULT_FILE, read_preferences
 from task_ledger import Incoming, SONNET, list_jobs, load, locked, run_event, save
 
@@ -116,7 +116,7 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
 
 
 def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=(),owner_activity=None,
-        quiet_hours=None):
+        quiet_hours=None, deliver_at=()):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -186,17 +186,29 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         tick_at=datetime.now(KST)
         tick=Incoming(id=f"tick-{tick_at:%Y%m%d-%H%M%S%f}",topic=thread["topic"],at=tick_at,kind="tick",text="")
         result=run_event(state,tick,model,timing="wait",buffered=True)
-        checks=drain(state,thread["topic"],tick_at,timing,quiet_hours)
-        for verdict in checks:
-            append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
-        for notice in job_notices(thread["topic"],thread.get("label"),tick_at,checks):
-            append(daily,{"kind":"job_notice","topic":thread["topic"],"result":{"notice":notice}})
+        if not deliver_at:
+            checks=drain(state,thread["topic"],tick_at,timing,quiet_hours)
+            for verdict in checks:
+                append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
+            for notice in job_notices(thread["topic"],thread.get("label"),tick_at,checks):
+                append(daily,{"kind":"job_notice","topic":thread["topic"],"result":{"notice":notice}})
         append(daily,{"kind":"tick","topic":thread["topic"],"result":result})
         append(daily,{"kind":"intake","topic":thread["topic"],"read":len(rows),"processed":count,
                       "cursor_only":baseline,"read_limit_hit":len(rows)>=limit})
         old[tid]=list(dict.fromkeys([*old.get(tid,[]),*committed]))[-2500:]
         save(cursor,old)
-    write_standing(output,state,stamp,timing,config)
+    snapshot = write_standing(output,state,stamp,timing,config)
+    if deliver_at:
+        checked_at = datetime.now(KST)
+        labels = {thread["topic"]: thread.get("label") or thread["topic"] for thread in config["threads"]}
+        checks = {}
+        for topic in labels:
+            checks[topic] = drain(state, topic, checked_at, timing, quiet_hours, deliver_at)
+            for verdict in checks[topic]:
+                append(daily, {"kind": "notice_check", "topic": topic, "result": verdict})
+        for message in delivery_messages(checks, {**snapshot, "at": checked_at.isoformat()}, labels,
+                                         unassigned=sum(1 for _ in (state/"unassigned-slack").glob("*.json"))):
+            append(daily, {"kind": "delivery_message", "result": {"notice": message}})
     print(daily)
     return bool(errors)
 
@@ -225,7 +237,8 @@ def main():
     timing=args.timing if args.timing is not None else str(preferences.wait_minutes)
     return run(json.loads(args.config.read_text()),args.output,timing,args.model,
                include_current=args.include_current,limit=args.limit,seed_open=args.seed_open,
-               owner_events=verified,owner_activity=activity,quiet_hours=preferences.quiet_hours)
+               owner_events=verified,owner_activity=activity,quiet_hours=preferences.quiet_hours,
+               deliver_at=preferences.active_delivery_times)
 
 
 if __name__=="__main__":

@@ -17,6 +17,8 @@ def timing_value(value):
 
 def schedule_for(item, timing):
     start = datetime.fromisoformat(item["updated"])
+    if item.get("not_before"):
+        start=max(start,datetime.fromisoformat(item["not_before"]))
     if ":" in timing:
         hour, minute = map(int, timing.split(":"))
         local = start.astimezone(KST)

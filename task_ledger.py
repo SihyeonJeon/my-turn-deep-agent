@@ -345,6 +345,9 @@ def notice_deadline(notice):
 
 
 def place_notice(item,event,timing,reason):
+    if item.get("not_before") and event.at<datetime.fromisoformat(item["not_before"]):
+        item["digest_at"]=datetime.fromisoformat(item["not_before"]).isoformat()
+        return None
     if item["ready"] or timing=="immediate":
         item["digest_at"]=None
         return render_notice(item,reason,event)
@@ -377,6 +380,45 @@ def candidate_key(item,standing,legacy=False):
     return item.key
 
 
+PENDING_HELP=re.compile(
+    r"(?:요청|문의|부탁).{0,45}(?:답|회신|응답).{0,15}(?:기다|대기)|"
+    r"(?:asked|requested|contacted).{0,90}(?:waiting|awaiting|pending).{0,30}(?:reply|response|confirmation)",
+    re.I,
+)
+WITHDRAWAL=re.compile(r"철회|거둡|취소|더 이상.{0,15}필요 없|withdraw|cancel|no longer need",re.I)
+CLOCK_TEXT=r"(?P<h>[01]?\d|2[0-3]):(?P<m>[0-5]\d)(?:\s*\(KST\)|\s*KST)?"
+START_TIME=re.compile(
+    CLOCK_TEXT+r"\s*(?:이후|부터|에\s*(?:열리|개방|시작|가능))|"
+    r"(?:not before|starting at|opens at|available from)\s+(?P<en_h>[01]?\d|2[0-3]):(?P<en_m>[0-5]\d)",
+    re.I,
+)
+
+
+def stated_start(event,change):
+    # Bind the time to the cited paragraph or numbered request, never a
+    # neighboring item's date or a time produced only by the model.
+    body=event.text if change.file=="/report.txt" else None
+    if body is None:
+        return None
+    for section in re.split(r"\n\s*\n|\n(?=\s*(?:\d+[.)]\s|[-*]\s))",body):
+        if change.quote not in section:
+            continue
+        match=START_TIME.search(section)
+        if not match:
+            continue
+        local=event.at.astimezone(KST)
+        prefix=section[:match.start()]
+        date_match=re.search(r"(\d{4}-\d{2}-\d{2})\s*$",prefix)
+        if date_match:
+            local=datetime.fromisoformat(date_match[1]).replace(tzinfo=KST)
+        elif re.search(r"(?:내일|tomorrow)\s*$",prefix,re.I):
+            local+=timedelta(days=1)
+        hour=match["h"] or match["en_h"]
+        minute=match["m"] or match["en_m"]
+        return local.replace(hour=int(hour),minute=int(minute),second=0,microsecond=0).isoformat()
+    return None
+
+
 def apply(standing,proposal,event,timing,notify=True,legacy=False):
     modified={}
     output=[]
@@ -385,6 +427,9 @@ def apply(standing,proposal,event,timing,notify=True,legacy=False):
         item=standing.get(key)
         source={"event":event.id,"label":event.source,"file":change.file,"quote":change.quote}
         if change.op in {"done","drop"}:
+            if (not legacy and event.kind=="worker" and PENDING_HELP.search(change.quote)
+                    and not WITHDRAWAL.search(change.quote)):
+                continue
             if item:
                 equivalents=[item]
                 if not legacy:
@@ -399,6 +444,7 @@ def apply(standing,proposal,event,timing,notify=True,legacy=False):
         # Trusted replies settle existing work. A fresh request belongs to a worker report.
         if not legacy and event.kind=="operator":
             continue
+        start=stated_start(event,change) if not legacy else None
         if item is None:
             if change.op!="add" or not change.title.strip():
                 continue
@@ -409,6 +455,8 @@ def apply(standing,proposal,event,timing,notify=True,legacy=False):
                   "since":event.at.isoformat(),"updated":event.at.isoformat(),"source":source,
                   "original_source":source,"deadline":change.deadline.isoformat() if change.deadline else None,
                   "blocker":change.blocker,"notices":[],"digest_at":None}
+            if start:
+                item["not_before"]=start
             standing[key]=item
             notice=place_notice(item,event,timing,"new") if notify else None
         elif item["status"] not in OPEN:
@@ -418,13 +466,16 @@ def apply(standing,proposal,event,timing,notify=True,legacy=False):
             ready=change.readiness=="ready" or (change.readiness is None and item["ready"])
             due=change.deadline.isoformat() if change.deadline else item["deadline"]
             blocker=change.blocker or item["blocker"]
+            start=start or item.get("not_before")
             materially_changed=change.op=="update" and change.material and (
                 blocker!=item["blocker"] or (change.action and change.action!=item["action"]))
-            if (ready,due)==(item["ready"],item["deadline"]) and not materially_changed:
+            if (ready,due,start)==(item["ready"],item["deadline"],item.get("not_before")) and not materially_changed:
                 continue
             item.update(status="changed",ready=ready,deadline=due,blocker=blocker,
                         title=change.title or item["title"],action=change.action or item["action"],
                         updated=event.at.isoformat(),source=source)
+            if start:
+                item["not_before"]=start
             notice=place_notice(item,event,timing,"changed") if notify else None
         modified[key]=item
         if notice:
@@ -443,7 +494,7 @@ def clock(standing,event,timing,legacy=False,notify=True):
             item.update(status="expired",closed_at=event.at.isoformat(),digest_at=None)
             bumped[key]=item
             continue
-        if not notify:
+        if not notify or (item.get("not_before") and event.at<datetime.fromisoformat(item["not_before"])):
             continue
         near=due is not None and timedelta(0)<=due-event.at<=NEAR
         last_digest=datetime.fromisoformat(item["digest_at"]) if item["digest_at"] else None

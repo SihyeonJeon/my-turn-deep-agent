@@ -51,6 +51,9 @@ def drain(root, topic, at, timing):
     path=root/"jobs"/topic
     sent=[]
     with locked(path):
+        queued=sorted((path/"notice-queue").glob("*.json"))
+        if not queued:
+            return sent
         current=items(path)
         events=history(path,at)
         verified_activity={e.at for e in events if e.kind=="operator"}
@@ -61,7 +64,7 @@ def drain(root, topic, at, timing):
             notice=load(file).get("notice",{})
             if deadline:=notice_deadline(notice):
                 near_deadlines.add((notice["item"],deadline))
-        for entry in sorted((path/"notice-queue").glob("*.json")):
+        for entry in queued:
             done=results/entry.name
             if done.is_file():
                 entry.unlink()
@@ -93,3 +96,17 @@ def drain(root, topic, at, timing):
             entry.unlink()
             sent.append(verdict)
     return sent
+
+
+def job_notices(topic, label, at, checks):
+    """Present the due item receipts as one notice for this job check."""
+    notices=[row["notice"] for row in checks if "notice" in row]
+    if len(notices)<2:
+        return notices
+    bundle={
+        "event":"notice-group-"+fingerprint([topic,at.isoformat(),[row["event"] for row in notices]])[:24],
+        "topic":topic,"at":at.isoformat(),"reason":"grouped",
+        "items":[row["item"] for row in notices],"item_notices":notices,
+        "text":f"{label or topic} · 알림 {len(notices)}건\n\n"+"\n\n".join(row["text"] for row in notices),
+    }
+    return [bundle]

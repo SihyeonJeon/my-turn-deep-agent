@@ -90,5 +90,11 @@ def standing_text(snapshot, labels, *, markdown=True):
             lines.extend(["",f"기한 지남 {len(expired)}건 · "+", ".join(expired)])
         lines.append("")
     if not found:
-        lines.append("남은 일 0건")
+        lines.extend(["남은 일 0건",""])
+    if unread:=snapshot.get("unread"):
+        lines.extend([f"{'## ' if markdown else ''}읽지 못한 보고 {len(unread)}건",""])
+        for report in unread:
+            at=datetime.fromisoformat(report["at"]).astimezone(KST)
+            job=labels.get(report["topic"],report["topic"])
+            lines.append(f"- {at:%m/%d %H:%M} · {job} · {report['event']}")
     return "\n".join(lines)+"\n"

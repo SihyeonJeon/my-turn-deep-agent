@@ -12,7 +12,7 @@ from agent import fingerprint
 from live_dogfood import RELAY_HEADERS, RULES, append, saved_sources, thread_messages
 from ledger_view import standing_text
 from redact import screen
-from notice_policy import drain, register, timing_value
+from notice_policy import drain, job_notices, register, timing_value
 from task_ledger import Incoming, SONNET, list_jobs, load, locked, run_event, save
 
 KST=timezone(timedelta(hours=9))
@@ -38,7 +38,8 @@ def make_event(settings,thread,item,identity,now):
 
 
 def write_standing(output,state,stamp,timing,config):
-    snapshot={"at":stamp.isoformat(),"jobs":list_jobs(state)}
+    unread=[load(path) for path in sorted((state/"jobs").glob("*/unread/*.json"))]
+    snapshot={"at":stamp.isoformat(),"jobs":list_jobs(state),"unread":unread}
     snapshot["timing"]=timing
     save(output/"standing-list.json",snapshot)
     save(output/f"standing-list-{stamp.date()}.json",snapshot)
@@ -46,6 +47,30 @@ def write_standing(output,state,stamp,timing,config):
     text=standing_text(snapshot,labels)
     (output/"standing-list.md").write_text(text,encoding="utf-8")
     return snapshot
+
+
+def record_read_result(state,event,result):
+    """Retain a failed report independently of the committed task ledger."""
+    job=state/"jobs"/event.topic
+    with locked(job):
+        receipt=job/"unread"/f"{event.id}.json"
+        if result["state"]=="error":
+            save(receipt,{**result,"kind":event.kind})
+        else:
+            receipt.unlink(missing_ok=True)
+
+
+def read_event(state,event,model,*,bootstrap=False):
+    try:
+        result=run_event(state,event,model,timing="wait",bootstrap=bootstrap,buffered=True)
+    except ValueError as error:
+        # An input rejected before run_event opens its trace is still retryable.
+        # Keep the event address only. The source body failed validation.
+        result={"event":event.id,"topic":event.topic,"at":event.at.isoformat(),"state":"error",
+                "error":type(error).__name__,"detail":"Input rejected before judgment.",
+                "usage":{},"notices":[]}
+    record_read_result(state,event,result)
+    return result
 
 
 def snapshot_event(thread,stamp,aliases):
@@ -82,7 +107,7 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
         seeds=[]
     failures=0
     for event in seeds:
-        result=run_event(state,event,model,timing="wait",bootstrap=True,buffered=True)
+        result=read_event(state,event,model,bootstrap=True)
         append(daily,{"kind":"bootstrap_event","topic":thread["topic"],"input_kind":event.kind,
                       "result":result})
         failures+=result["state"]=="error"
@@ -124,7 +149,6 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         if baseline or seed_open:
             seeded, failures=seed_topic(thread,rows,config,state,stamp,timing,model,daily,
                                         from_tail=baseline)
-            errors+=failures
             if failures and baseline:
                 continue
         else:
@@ -137,10 +161,9 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 "job_label":thread.get("label",""),
                 "text":f"기록된 답변의 시각: {original.at.isoformat()}\n"+original.text[:4200],
             })
-            result=run_event(state,event,model,timing="wait",buffered=True)
+            result=read_event(state,event,model)
             append(daily,{"kind":"verified_operator_event","topic":thread["topic"],
                           "original_at":original.at.isoformat(),"result":result})
-            errors+=result["state"]=="error"
         for item in rows:
             key=fingerprint([item.get("runId"),item.get("role"),item.get("text")])
             versions[key]+=1
@@ -150,11 +173,10 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 continue
             event=make_event(config,thread,item,identity,stamp+timedelta(microseconds=count))
             if event:
-                result=run_event(state,event,model,timing="wait",buffered=True)
+                result=read_event(state,event,model)
                 append(daily,{"kind":"transition","event_kind":event.kind,"topic":event.topic,
                               "observed_at":stamp.isoformat(),"result":result})
                 if result["state"]=="error":
-                    errors+=1
                     continue
                 register(state,event,result)
                 count+=1
@@ -162,8 +184,11 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         tick_at=datetime.now(KST)
         tick=Incoming(id=f"tick-{tick_at:%Y%m%d-%H%M%S%f}",topic=thread["topic"],at=tick_at,kind="tick",text="")
         result=run_event(state,tick,model,timing="wait",buffered=True)
-        for verdict in drain(state,thread["topic"],tick_at,timing):
+        checks=drain(state,thread["topic"],tick_at,timing)
+        for verdict in checks:
             append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
+        for notice in job_notices(thread["topic"],thread.get("label"),tick_at,checks):
+            append(daily,{"kind":"job_notice","topic":thread["topic"],"result":{"notice":notice}})
         append(daily,{"kind":"tick","topic":thread["topic"],"result":result})
         append(daily,{"kind":"intake","topic":thread["topic"],"read":len(rows),"processed":count,
                       "cursor_only":baseline,"read_limit_hit":len(rows)>=limit})

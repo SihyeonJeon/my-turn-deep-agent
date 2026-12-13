@@ -57,6 +57,9 @@ An actual numbered review card requesting the founder's choice takes precedence 
 For a changed item mark material=true when new evidence changes the choice, blocker, or required action. Quote one continuous passage, copied exactly. Repair a rejected citation with a shorter exact passage. Choose the existing key by required action and subject, even if the title or category differs. Avoid creating a duplicate under new wording.
 """
 
+DECISIONS = """Use a stable key for each independently answerable decision. When a new version or set of alternatives supersedes an earlier request about the same choice, update that key using the newest options. A fresh label, numbered recap, translation or status summary alone is silent. Use separate keys when the owner can answer the questions separately. Do not also include one of those decisions in another item's action. If a later report clarifies that a combined item held two independent decisions, narrow the old action and track the second separately. When a recap omits an ask, look for an explicit withdrawal, answer, or replacement before closing it. Keep evidence of the original ask as well as its revisions.
+"""
+
 
 class Incoming(BaseModel):
     id: str = Field(pattern=KEY)
@@ -190,13 +193,15 @@ def terms(text):
     return set(re.findall(r"[a-zA-Z가-힣0-9]{3,}",text.lower()))
 
 
-def propose(root,path,run,event,standing,model,emit,trace,legacy=False):
+def propose(root,path,run,event,standing,model,emit,trace,legacy=False,current=True):
     directory,files=files_for(root,path,run,event,standing)
     opened={"/report.txt":event.text,"/rules.txt":event.rules}
     result=[]
     repairs=[]
     calls=0
     prompt=PROMPT if legacy else PROMPT+"\n"+LIFECYCLE
+    if current:
+        prompt+="\n"+DECISIONS
     active=[x for x in standing.values() if x["status"] in OPEN]
     active.sort(key=lambda item:item["updated"],reverse=True)
     rows=[f"{x['key']} {x['kind']} {x['status']}/{x['ready']} {x['title']} "
@@ -266,13 +271,16 @@ def propose(root,path,run,event,standing,model,emit,trace,legacy=False):
         if result:
             return ModelResponse(result=[AIMessage(content="목록 제안을 저장했습니다.")])
         calls+=1
-        if calls>5:
+        if calls>(7 if current else 5):
             raise ValueError("Lookup budget exhausted.")
-        available=[t for t in req.tools if getattr(t,"name","") in {"read_file","glob","submit_changes"}]
+        final_turn=current and calls>=6
+        names={"submit_changes"} if final_turn else {"read_file","glob","submit_changes"}
+        available=[t for t in req.tools if getattr(t,"name","") in names]
         system=SystemMessage(content=prompt)
         messages=[message_input(x) for x in [system,*req.messages]]
         emit("model_input",{"messages":messages,"tools":[t.name for t in available]})
-        output=handler(req.override(system_message=system,tools=available))
+        overrides={"tool_choice":"submit_changes"} if final_turn else {}
+        output=handler(req.override(system_message=system,tools=available,**overrides))
         for m in output.result:
             if isinstance(m,AIMessage):
                 keys=("content","tool_calls","invalid_tool_calls","usage_metadata")
@@ -283,7 +291,7 @@ def propose(root,path,run,event,standing,model,emit,trace,legacy=False):
         graph=create_deep_agent(model=model,system_prompt=prompt,
                                 backend=FilesystemBackend(root_dir=directory,virtual_mode=True),
                                 tools=[submit_changes],middleware=[scope,audit])
-        graph.invoke({"messages":[("user",envelope)]},{"recursion_limit":16,"max_concurrency":2})
+        graph.invoke({"messages":[("user",envelope)]},{"recursion_limit":20 if current else 16,"max_concurrency":2})
     if not result and repairs:
         return repairs[0]
     if not result:
@@ -521,7 +529,9 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                             client=make_model(identifier)
                         emit("model",identifier)
                         try:
-                            proposal=propose(root,path,run,event,standing,client,emit,trace and not replay,legacy=legacy)
+                            current=not replay or replay.get("ledger_version",0)>=3
+                            proposal=propose(root,path,run,event,standing,client,emit,trace and not replay,
+                                             legacy=legacy,current=current)
                             if replay and (client.index!=len(client.frames) or proposal.model_dump(mode="json")!=replay["proposal"]):
                                 raise ValueError("Recorded proposal differs.")
                             return proposal
@@ -586,7 +596,7 @@ def main():
     os.umask(0o077)
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
-    from notice_policy import drain, register, timing_value
+    from notice_policy import drain, job_notices, register, timing_value
     from ledger_view import event_line, excerpt, standing_text
     from slack_intake import SlackReport, render_unassigned, route_report
     parser.add_argument("--timing",type=timing_value,default="30")
@@ -682,7 +692,7 @@ def main():
             register(opts.state,event,result)
             checks=drain(opts.state,event.topic,event.at,opts.timing)
             result["notice_checks"]=checks
-            result["notices"]=[r["notice"] for r in checks if "notice" in r]
+            result["notices"]=job_notices(event.topic,event.job_label,event.at,checks)
         errors|=result["state"]=="error"
         if json_view:
             print(encode(result),flush=True)

@@ -124,6 +124,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
     stamp=datetime.now(KST)
     daily=output/f"ledger-{stamp.date()}.jsonl"
     errors=0
+    checked_topics = []
     for thread in config["threads"]:
         tid=thread["thread"]
         try:
@@ -192,6 +193,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
             for notice in job_notices(thread["topic"],thread.get("label"),tick_at,checks):
                 append(daily,{"kind":"job_notice","topic":thread["topic"],"result":{"notice":notice}})
+        checked_topics.append(thread["topic"])
         append(daily,{"kind":"tick","topic":thread["topic"],"result":result})
         append(daily,{"kind":"intake","topic":thread["topic"],"read":len(rows),"processed":count,
                       "cursor_only":baseline,"read_limit_hit":len(rows)>=limit})
@@ -202,7 +204,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         checked_at = datetime.now(KST)
         labels = {thread["topic"]: thread.get("label") or thread["topic"] for thread in config["threads"]}
         checks = {}
-        for topic in labels:
+        for topic in checked_topics:
             checks[topic] = drain(state, topic, checked_at, timing, quiet_hours, deliver_at)
             for verdict in checks[topic]:
                 append(daily, {"kind": "notice_check", "topic": topic, "result": verdict})

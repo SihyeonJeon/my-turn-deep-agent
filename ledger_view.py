@@ -45,6 +45,8 @@ def event_line(event, result, timing):
                 labels.append(f"{timing}분 기다림")
         if any(row["state"]=="owner_active" for row in checks):
             labels.append("운영자가 스레드에 글을 써 알림 생략")
+        if any(row["state"]=="quiet_held" for row in checks):
+            labels.append("알림 제한 시간까지 보류")
     detail=excerpt(event.text)
     job=event.job_label or event.topic
     at=event.at.astimezone(KST)

@@ -13,6 +13,7 @@ from live_dogfood import RELAY_HEADERS, RULES, append, saved_sources, thread_mes
 from ledger_view import standing_text
 from redact import screen
 from notice_policy import drain, job_notices, register, timing_value
+from preferences import DEFAULT_FILE, read_preferences
 from task_ledger import Incoming, SONNET, list_jobs, load, locked, run_event, save
 
 KST=timezone(timedelta(hours=9))
@@ -114,7 +115,8 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
     return len(seeds),failures
 
 
-def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=(),owner_activity=None):
+def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=(),owner_activity=None,
+        quiet_hours=None):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -184,7 +186,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         tick_at=datetime.now(KST)
         tick=Incoming(id=f"tick-{tick_at:%Y%m%d-%H%M%S%f}",topic=thread["topic"],at=tick_at,kind="tick",text="")
         result=run_event(state,tick,model,timing="wait",buffered=True)
-        checks=drain(state,thread["topic"],tick_at,timing)
+        checks=drain(state,thread["topic"],tick_at,timing,quiet_hours)
         for verdict in checks:
             append(daily,{"kind":"notice_check","topic":thread["topic"],"result":verdict})
         for notice in job_notices(thread["topic"],thread.get("label"),tick_at,checks):
@@ -204,7 +206,8 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("config",type=Path)
     parser.add_argument("output",type=Path)
-    parser.add_argument("--timing",type=timing_value,default="30")
+    parser.add_argument("--timing",type=timing_value)
+    parser.add_argument("--preferences",type=Path,default=DEFAULT_FILE)
     parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
     parser.add_argument("--include-current",action="store_true")
     parser.add_argument("--seed-open",action="store_true")
@@ -218,9 +221,11 @@ def main():
         if any(row.kind!="operator" for row in verified):
             parser.error("Verified owner input must have kind=operator.")
     activity=json.loads(args.owner_activity.read_text()) if args.owner_activity else None
-    return run(json.loads(args.config.read_text()),args.output,args.timing,args.model,
+    preferences=read_preferences(args.preferences)
+    timing=args.timing if args.timing is not None else str(preferences.wait_minutes)
+    return run(json.loads(args.config.read_text()),args.output,timing,args.model,
                include_current=args.include_current,limit=args.limit,seed_open=args.seed_open,
-               owner_events=verified,owner_activity=activity)
+               owner_events=verified,owner_activity=activity,quiet_hours=preferences.quiet_hours)
 
 
 if __name__=="__main__":

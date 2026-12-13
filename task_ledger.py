@@ -648,9 +648,11 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
     from notice_policy import drain, job_notices, register, timing_value
+    from preferences import DEFAULT_FILE, read_preferences
     from ledger_view import event_line, excerpt, standing_text
     from slack_intake import SlackReport, render_unassigned, route_report
-    parser.add_argument("--timing",type=timing_value,default="30")
+    parser.add_argument("--timing",type=timing_value)
+    parser.add_argument("--preferences",type=Path,default=DEFAULT_FILE)
     sub=parser.add_subparsers(dest="mode",required=True)
     for name in ("live","recorded","events"):
         cmd=sub.add_parser(name)
@@ -705,6 +707,8 @@ def main():
             parser.error(f"Time zone required in {path.name}.")
         packets.append((event,path))
     packets.sort(key=lambda entry:entry[0].at)
+    preferences=read_preferences(opts.preferences)
+    timing=opts.timing if opts.timing is not None else str(preferences.wait_minutes)
     json_view=opts.json or opts.mode=="events"
     labels={}
     unassigned_path=opts.state/"unassigned-slack"
@@ -741,14 +745,14 @@ def main():
                          trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)
-            checks=drain(opts.state,event.topic,event.at,opts.timing)
+            checks=drain(opts.state,event.topic,event.at,timing,preferences.quiet_hours)
             result["notice_checks"]=checks
             result["notices"]=job_notices(event.topic,event.job_label,event.at,checks)
         errors|=result["state"]=="error"
         if json_view:
             print(encode(result),flush=True)
         else:
-            print(event_line(event,result,opts.timing),flush=True)
+            print(event_line(event,result,timing),flush=True)
             for notice in result["notices"]:
                 print(notice["text"],flush=True)
     if not json_view and packets:

@@ -29,6 +29,21 @@ def schedule_for(item, timing):
     return (start, True) if limit and start<=limit<=end else (end, False)
 
 
+def quiet_release(due, quiet_hours):
+    if quiet_hours is None:
+        return due
+    local=due.astimezone(KST)
+    def clock(value):
+        hour,minute=map(int,value.split(":"))
+        return local.replace(hour=hour,minute=minute,second=0,microsecond=0)
+    start,end=clock(quiet_hours.start),clock(quiet_hours.end)
+    if start<end:
+        return end if start<=local<end else due
+    if local>=start:
+        return end+timedelta(days=1)
+    return end if local<end else due
+
+
 def history(path, at):
     events = [Incoming.model_validate(load(file)) for file in sorted((path/"events").glob("*.json"))]
     return [event for event in events if event.at<=at]
@@ -48,7 +63,7 @@ def register(root, event, result):
                     save(entry,{"key":item["key"],"updated":item["updated"]})
 
 
-def drain(root, topic, at, timing):
+def drain(root, topic, at, timing, quiet_hours=None):
     """Record due revisions that are still open and have no verified owner activity."""
     path=root/"jobs"/topic
     sent=[]
@@ -74,6 +89,8 @@ def drain(root, topic, at, timing):
             row=load(entry)
             item=current.get(row["key"])
             verdict={"key":row["key"],"checked_at":at.isoformat()}
+            if row.get("held_until"):
+                verdict.update(held_until=row["held_until"],due_before_quiet_hours=row["due_before_quiet_hours"])
             if item is None or item["status"] not in OPEN or item["updated"]!=row["updated"]:
                 verdict["state"]="settled_or_revised"
             else:
@@ -82,6 +99,16 @@ def drain(root, topic, at, timing):
                     continue
                 start=datetime.fromisoformat(item["updated"])
                 deadline=datetime.fromisoformat(item["deadline"]) if item.get("deadline") else None
+                release=quiet_release(due,quiet_hours)
+                if release>due and (deadline is None or deadline>=release):
+                    if at<release and not (not override and any(start<=time<=at for time in verified_activity)):
+                        if row.get("held_until")!=release.isoformat():
+                            row.update(held_until=release.isoformat(),due_before_quiet_hours=due.isoformat())
+                            save(entry,row)
+                            sent.append({**verdict,"state":"quiet_held","held_until":row["held_until"],
+                                         "due_before_quiet_hours":row["due_before_quiet_hours"]})
+                        continue
+                    due=release
                 if deadline and deadline<at:
                     verdict["state"]="expired"
                 elif not override and any(start<=time<=due for time in verified_activity):

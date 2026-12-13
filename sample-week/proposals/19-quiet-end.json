@@ -1,0 +1,5 @@
+{
+  "event": "19-quiet-end",
+  "ledger_version": 3,
+  "gate": "clock"
+}

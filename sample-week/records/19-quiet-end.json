@@ -1,0 +1,35 @@
+{
+  "at": "2027-02-21T09:00:00+09:00",
+  "changes": [],
+  "event": "19-quiet-end",
+  "gate": "clock",
+  "notice_checks": [
+    {
+      "checked_at": "2027-02-21T09:00:00+09:00",
+      "deadline_override": false,
+      "due_before_quiet_hours": "2027-02-21T08:30:00+09:00",
+      "held_until": "2027-02-21T09:00:00+09:00",
+      "key": "approve-public-release",
+      "notice": {
+        "at": "2027-02-21T09:00:00+09:00",
+        "event": "notice-6088f010970807cc223033c1",
+        "item": "approve-public-release",
+        "reason": "new",
+        "text": "할 일 · 공개본 최종 파일 공개 승인\n종이숲 소리 기록 공개용 최종 파일의 공개를 승인할지 결정\n“운영자가 공개를 승인해 주세요.”"
+      },
+      "state": "notified"
+    }
+  ],
+  "notices": [
+    {
+      "at": "2027-02-21T09:00:00+09:00",
+      "event": "notice-6088f010970807cc223033c1",
+      "item": "approve-public-release",
+      "reason": "new",
+      "text": "할 일 · 공개본 최종 파일 공개 승인\n종이숲 소리 기록 공개용 최종 파일의 공개를 승인할지 결정\n“운영자가 공개를 승인해 주세요.”"
+    }
+  ],
+  "state": "ok",
+  "topic": "paperforest",
+  "usage": {}
+}

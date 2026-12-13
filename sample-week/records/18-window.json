@@ -1,32 +1,18 @@
 {
-  "at": "2027-02-21T11:30:00+09:00",
+  "at": "2027-02-21T08:30:00+09:00",
   "changes": [],
   "event": "18-window",
   "gate": "clock",
   "notice_checks": [
     {
-      "checked_at": "2027-02-21T11:30:00+09:00",
-      "deadline_override": false,
+      "checked_at": "2027-02-21T08:30:00+09:00",
+      "due_before_quiet_hours": "2027-02-21T08:30:00+09:00",
+      "held_until": "2027-02-21T09:00:00+09:00",
       "key": "approve-public-release",
-      "notice": {
-        "at": "2027-02-21T11:30:00+09:00",
-        "event": "notice-fd18eb809f9bb438f76907cf",
-        "item": "approve-public-release",
-        "reason": "new",
-        "text": "할 일 · 공개본 공개 승인\n종이숲 소리 기록 공개본의 공개 여부를 승인한다. 승인 전에는 배포가 시작되지 않는다.\n“공개용 최종 파일을 올려 둘 준비는 끝났습니다. 운영자가 공개를 승인해 주세요.”"
-      },
-      "state": "notified"
+      "state": "quiet_held"
     }
   ],
-  "notices": [
-    {
-      "at": "2027-02-21T11:30:00+09:00",
-      "event": "notice-fd18eb809f9bb438f76907cf",
-      "item": "approve-public-release",
-      "reason": "new",
-      "text": "할 일 · 공개본 공개 승인\n종이숲 소리 기록 공개본의 공개 여부를 승인한다. 승인 전에는 배포가 시작되지 않는다.\n“공개용 최종 파일을 올려 둘 준비는 끝났습니다. 운영자가 공개를 승인해 주세요.”"
-    }
-  ],
+  "notices": [],
   "state": "ok",
   "topic": "paperforest",
   "usage": {}

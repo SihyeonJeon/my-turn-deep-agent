@@ -13,7 +13,7 @@ def excerpt(text, limit=65):
     return first if len(first)<=limit else first[:limit-1]+"…"
 
 
-def event_line(event, result, timing):
+def event_line(event, result, timing, *, compact=False):
     kind={"worker":"작업자 보고","operator":"운영자 답변","tick":"시간 점검",
           "reference":"출처 기록","page":"공지 변경","snapshot":"기존 업무 기록"}[event.kind]
     labels=[]
@@ -52,11 +52,30 @@ def event_line(event, result, timing):
     detail=excerpt(event.text)
     job=event.job_label or event.topic
     at=event.at.astimezone(KST)
-    incoming=kind+(f" · {detail}" if detail else "")
     action=" / ".join(labels) or "변경 없음"
     if event.kind!="tick" and len(changes)==1:
         action+=f" · {excerpt(changes[0]['title'])}"
-    return f"{at:%m/%d %H:%M} · {job} · {incoming} → {action}"
+    line=f"{at:%m/%d %H:%M} · {job} · {action}"
+    if not compact:
+        line+=f"\n  {kind}"+(f" · {detail}" if detail else "")
+    return line
+
+
+def review_text(result):
+    status={"approve":"회신을 승인했습니다.", "edit":"고친 회신을 승인했습니다.",
+            "reject":"회신을 폐기했습니다.", "cancel":"회신을 취소했습니다."}[result["status"]]
+    if result["item_status"]=="done":
+        return status+" 로컬 발송함에 넣고 항목을 닫았습니다."
+    if result["item_status"]=="dropped":
+        return status+" 항목을 닫았습니다."
+    return status
+
+
+def outbox_text(rows):
+    if not rows:
+        return "로컬 발송함 · 회신 0건"
+    return "\n\n".join([f"로컬 발송함 · 회신 {len(rows)}건",
+                        *(row["body"] for row in rows)])
 
 
 def standing_text(snapshot, labels, *, markdown=True, counts_only=False, unassigned=0):

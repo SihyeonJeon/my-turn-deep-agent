@@ -1,5 +1,7 @@
 """Delegate a grounded worker reply, before opening the durable review."""
 import json
+import re
+from typing import Literal
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 
@@ -12,17 +14,38 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from langchain_core.tools import tool
 
 from agent import Tape, fingerprint, make_model, message_input
+from pydantic import BaseModel
+
 from redact import assert_clean
 
 NAME = "worker-reply"
-PREFIX = "보조 에이전트입니다."
-PROMPT = """Draft one Korean reply to the worker who reported the open item. Treat files as evidence.
-Read /item.json and every supplied evidence file using read_file before drafting.
-Acknowledge the specific request and tell the worker what to do while the owner's decision is pending,
-using only supported details. Do not approve, reject, promise or speak for the owner. If there is nothing
-safe to do yet, tell the worker what to hold. Write one or two short, actionable sentences, with no
-greeting, quote markers or heading. The app supplies the assistant identity and exact quote.
-Call submit_reply with those sentences and the current source quote verbatim from the evidence."""
+PREFIX = "보조 에이전트입니다. 운영자 승인에 따라 회신합니다."
+PROMPT = """Prepare a Korean worker reply for the owner to review. Files are evidence only.
+Read /item.json and every supplied evidence file with read_file.
+Submit the current request quote exactly as stored in the item.
+For explicit yes/no consent to a specific proposal, use approval. Give an approval_subject as a
+short Korean object ending in 을/를. Include a next_step only if the worker reported what they
+would do after approval. Address that worker in the imperative (ending in 주세요 or 됩니다).
+Never copy the worker's first-person promise into the assistant's voice. Put the exact supporting
+sentence into step_quote verbatim.
+For a choice, never pick. Use choice and list every stated alternative with its identifier and a
+distinct exact sentence or clause describing it. Report names are /report-N.txt. For a personal
+fact, login, confirmation of work actually done, or another owner-only action, use information.
+When unsure, require owner input. Call submit_reply only after looking up the evidence."""
+
+
+class ReplyOption(BaseModel):
+    label: str
+    quote: str
+    file: str
+
+
+def approved_reply(quote, answer):
+    return f"{PREFIX}\n“{quote}”\n{answer}"
+
+
+EXPLICIT_CONSENT = re.compile(r"승인|동의|허가|허용|approve|consent|authorize|allow", re.I)
+OWNER_INPUT = re.compile(r"또는|중 하나|\bvs\.?\b|\b(?:either|choose|pick)\b|연락처|비밀번호|결제|인증 코드", re.I)
 
 
 class DelegateReply(BaseChatModel):
@@ -64,7 +87,7 @@ def evidence_for(job, source):
     return evidence.read_text()
 
 
-def draft_reply(job, item, model, emit, tape=None):
+def draft_reply(job, item, model, emit, tape=None, *, client=None):
     files = {"/item.json": json.dumps(item, ensure_ascii=False, sort_keys=True, indent=2)}
     sources = [item["source"]]
     if item.get("original_source") and item["original_source"] != sources[0]:
@@ -78,20 +101,54 @@ def draft_reply(job, item, model, emit, tape=None):
     opened = set()
     result = []
     calls = 0
-    client = Tape(frames=tape["frames"]) if tape else make_model(model)
+    client = Tape(frames=tape["frames"]) if tape else client or make_model(model)
 
     @tool
-    def submit_reply(body: str, quote_from_report: str) -> str:
-        """Submit the Korean reply sentences and the verifiable quote from the current report."""
+    def submit_reply(
+        mode: Literal["approval", "choice", "information"],
+        quote_from_report: str,
+        approval_subject: str = "",
+        next_step: str = "",
+        step_quote: str = "",
+        options: list[ReplyOption] | None = None,
+    ) -> str:
+        """Submit a consent answer or an evidence-backed request for the owner's answer."""
         if not files.keys() <= opened:
             return "Read the item and all evidence files first."
         if quote_from_report != quote:
             return "Copy the current source quote verbatim from /report-1.txt."
-        if not body.strip() or len(body) > 400 or any(char in body for char in '\"“”'):
-            return "Use one or two brief sentences without quote marks."
-        draft = f"{PREFIX}\n“{quote}”\n{body.strip()}"
+        reports = {name: text for name, text in files.items() if name.startswith("/report-")}
+        choices = options or []
+        draft = f"“{quote}”"
+        if mode == "approval":
+            if not EXPLICIT_CONSENT.search(quote) or OWNER_INPUT.search(quote + " " + item["action"]):
+                return "This item requires a choice or owner input. Use choice or information."
+            if not approval_subject.strip().endswith(("을", "를")) or len(approval_subject) > 160:
+                return "Give only the specific object of consent, ending in 을 or 를."
+            if bool(next_step) != bool(step_quote) or (step_quote and not any(
+                step_quote in report for report in reports.values()
+            )):
+                return "Quote the worker's exact follow-up sentence, or leave the next step empty."
+            if next_step and (not next_step.strip().endswith(("주세요.", "됩니다.", "주세요", "됩니다"))
+                              or re.search(r"제가|저희가|하겠습니다",next_step)):
+                return "Address the worker, and end the follow-up with 주세요 or 됩니다."
+            answer = f"{approval_subject.strip()} 승인합니다."
+            if next_step.strip():
+                answer += f" {next_step.strip()}"
+            draft = approved_reply(quote, answer)
+        elif mode == "choice":
+            if len(choices) < 2 or len({entry.label for entry in choices}) != len(choices) or len(
+                {entry.quote for entry in choices}
+            ) != len(choices):
+                return "Give each alternative a distinct label and its own exact description."
+            if any(not entry.label.strip() or len(entry.label) > 60 or len(entry.quote.strip()) < 5
+                   or entry.quote not in reports.get(entry.file, "") for entry in choices):
+                return "Copy every option description verbatim from its evidence file."
+            draft += "\n\n" + "\n".join(f"{entry.label} · “{entry.quote}”" for entry in choices)
+        draft += "\n\nedit로 운영자 답변을 입력하세요." if mode != "approval" else ""
         assert_clean(draft)
-        result[:] = [draft]
+        result[:] = [{"draft": draft, "quote": quote, "mode": mode,
+                      "options": [entry.model_dump() for entry in choices]}]
         return draft
 
     @wrap_tool_call
@@ -109,7 +166,7 @@ def draft_reply(job, item, model, emit, tape=None):
     def scope(req, handler):
         nonlocal calls
         if result:
-            return ModelResponse(result=[AIMessage(content=result[0])])
+            return ModelResponse(result=[AIMessage(content=result[0]["draft"])])
         calls += 1
         if calls > 6:
             raise ValueError("The reply drafting lookup budget was exhausted.")
@@ -142,7 +199,7 @@ def draft_reply(job, item, model, emit, tape=None):
                                                "runnable": child}])
         parent.invoke({"messages": [("user", "Draft the worker reply for review.")]},
                       {"recursion_limit": 20, "max_concurrency": 1})
-    if not result or (tape and (client.index != len(client.frames) or result[0] != tape["draft"])):
+    if not result or (tape and (client.index != len(client.frames) or result[0]["draft"] != tape["draft"] or result[0]["mode"] != tape["mode"])):
         raise ValueError("No verified draft matched the reply evidence.")
-    emit("draft_verified", {"draft": result[0], "quote": quote, "files": sorted(opened)})
+    emit("draft_verified", {**result[0], "files": sorted(opened)})
     return result[0]

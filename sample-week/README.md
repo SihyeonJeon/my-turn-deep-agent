@@ -6,25 +6,38 @@
 sample_state=$(mktemp -d)
 .venv/bin/python task_ledger.py --state "$sample_state" recorded sample-week/events \
   --tapes sample-week/proposals
-```
-
-마지막에 남은 종이숲 공개 승인 항목을 열어 검토를 시작합니다.
-
-```sh
 .venv/bin/python task_ledger.py --state "$sample_state" review-item paperforest approve-public-release \
   --draft-tape sample-week/reply-draft.json
 ```
 
-이 명령은 저장한 모델 응답으로 작업자에게 보낼 초안을 다시 만듭니다. 실시간 초안은 키를 설정한 셸에서 `--draft-tape`를 빼고 실행합니다.
-
-출력의 `run` 값을 `sample_review`에 넣고 아래 세 명령 중 하나를 실행합니다. 다른 응답도 재생하려면 새 상태 폴더에서 주간 예제를 실행하고 검토를 다시 엽니다.
+초안은 공개 요청을 인용하고 공개를 승인한다는 회신을 보여 줍니다. 화면의 실행 키를 `sample_review`에 넣고 명령 하나를 실행합니다. 다른 분기를 보려면 새 상태 폴더에서 주간 예제와 검토를 다시 엽니다.
 
 ```sh
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" approve
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" edit --text-file sample-week/edit.txt
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" reject
+.venv/bin/python task_ledger.py --state "$sample_state" outbox
 ```
 
-승인과 수정은 로컬 발송함에 회신 한 건을 남깁니다. 항목은 운영자 답변이나 작업 완료 보고가 오면 닫힙니다. 거절은 회신을 폐기하고 항목을 닫습니다. 별도 프로세스의 검토 명령이 저장한 체크포인트를 재개합니다. 라이브 실행의 경우 남은 항목의 키는 `task_ledger.py --state "$sample_state" list`에서 살펴볼 수 있습니다.
+승인과 수정은 회신을 로컬 발송함에 넣고 항목을 답변 처리합니다. 거절은 회신을 폐기하고 항목을 닫습니다. 검토는 SQLite에 저장한 지점부터 재개됩니다. `review-item`, `review`와 `outbox`의 JSON 출력은 `--json`으로 봅니다.
 
-[실행 기록](records/)에는 21개 입력의 결과와 승인·수정·거절 추적 3개가 있습니다. [녹화 응답](proposals/)은 재생에 필요한 모델 메시지와 파일 도구 호출을 담습니다.
+## 표지 문안 선택
+
+월요일 요청만 읽으면 표지 문안 선택이 열려 있습니다. 검토 화면에는 A안과 B안의 원문이 표시됩니다.
+
+```sh
+choice_state=$(mktemp -d)
+.venv/bin/python task_ledger.py --state "$choice_state" recorded sample-week/events/01-sign.json \
+  --tapes sample-week/proposals
+.venv/bin/python task_ledger.py --state "$choice_state" review-item starhall entrance-sign-final-copy \
+  --draft-tape sample-week/choice-draft.json
+```
+
+화면의 실행 키를 `choice_review`에 넣습니다. `approve`를 실행하면 답변 입력을 요청합니다. `edit`로 A안을 답변하면 회신과 인용을 로컬 발송함에 기록합니다.
+
+```sh
+.venv/bin/python task_ledger.py --state "$choice_state" review "$choice_review" edit --text-file sample-week/choice.txt
+.venv/bin/python task_ledger.py --state "$choice_state" outbox
+```
+
+녹화 재생에는 API 키가 필요 없습니다. 본인 키로 새 초안을 만들 때는 `--draft-tape`를 빼고 실행합니다. [실행 기록](records/)에는 21개 입력, 승인·수정·거절과 A/B 선택 추적이 있습니다.

@@ -22,7 +22,7 @@
       "args": {
         "file_path": "/item.json"
       },
-      "id": "toolu_014rmvSCweiVGtcyowNzzBsP",
+      "id": "toolu_01L95FsKC4gW9ZPkjwPDKrY3",
       "type": "tool_call"
     }
   },
@@ -33,7 +33,7 @@
       "args": {
         "file_path": "/report-1.txt"
       },
-      "id": "toolu_01QYbpPjkza95xVMvt4TVMsi",
+      "id": "toolu_01Gzn2BHCKf9oAsVJSXfnG2A",
       "type": "tool_call"
     }
   },
@@ -42,18 +42,23 @@
     "data": {
       "name": "submit_reply",
       "args": {
-        "body": "공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.",
-        "quote_from_report": "운영자가 공개를 승인해 주세요."
+        "mode": "approval",
+        "approval_subject": "종이숲 소리 기록 공개본 최종 파일 공개를",
+        "next_step": "승인 후 공개본 첫 화면에 파일 목록을 올리고, 현장용 무압축 사본은 리플릿 보관함에 넣어 주세요.",
+        "quote_from_report": "운영자가 공개를 승인해 주세요.",
+        "step_quote": "운영자가 공개를 승인해 주세요."
       },
-      "id": "toolu_011Gh5R46uRTqND2arEWD5CS",
+      "id": "toolu_01X2goTGmcnEtvtXZVkasUC6",
       "type": "tool_call"
     }
   },
   {
     "kind": "draft_verified",
     "data": {
-      "draft": "보조 에이전트입니다.\n“운영자가 공개를 승인해 주세요.”\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.",
+      "draft": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“운영자가 공개를 승인해 주세요.”\n종이숲 소리 기록 공개본 최종 파일 공개를 승인합니다. 승인 후 공개본 첫 화면에 파일 목록을 올리고, 현장용 무압축 사본은 리플릿 보관함에 넣어 주세요.",
       "quote": "운영자가 공개를 승인해 주세요.",
+      "mode": "approval",
+      "options": [],
       "files": [
         "/item.json",
         "/report-1.txt"
@@ -68,9 +73,9 @@
           {
             "name": "dispatch",
             "args": {
-              "body": "보조 에이전트입니다.\n“운영자가 공개를 승인해 주세요.”\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요."
+              "body": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“운영자가 공개를 승인해 주세요.”\n종이숲 소리 기록 공개본 최종 파일 공개를 승인합니다. 승인 후 공개본 첫 화면에 파일 목록을 올리고, 현장용 무압축 사본은 리플릿 보관함에 넣어 주세요."
             },
-            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다.\\n“운영자가 공개를 승인해 주세요.”\\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.'}"
+            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\\n“운영자가 공개를 승인해 주세요.”\\n종이숲 소리 기록 공개본 최종 파일 공개를 승인합니다. 승인 후 공개본 첫 화면에 파일 목록을 올리고, 현장용 무압축 사본은 리플릿 보관함에 넣어 주세요.'}"
           }
         ],
         "review_configs": [
@@ -98,7 +103,7 @@
   {
     "kind": "outbox",
     "data": {
-      "body": "보조 에이전트입니다. 운영자가 고친 회신을 전달합니다.\n“종이숲 소리 기록은 소개 문구를 확인한 뒤 공개합니다.”",
+      "body": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“운영자가 공개를 승인해 주세요.”\n종이숲 소리 기록은 소개 문구를 확인한 뒤 공개합니다.",
       "local": true
     }
   },
@@ -107,6 +112,22 @@
     "data": {
       "state": "edit",
       "same_checkpoint": "ledger-f9c2d5ba36f279d709bcd6a99c23d4a4"
+    }
+  },
+  {
+    "kind": "closed_item",
+    "data": {
+      "key": "approve-public-release",
+      "status": "done",
+      "closed_by": {
+        "decision": "edit",
+        "kind": "operator_reply",
+        "reply": {
+          "body": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“운영자가 공개를 승인해 주세요.”\n종이숲 소리 기록은 소개 문구를 확인한 뒤 공개합니다.",
+          "id": "ledger-f9c2d5ba36f279d709bcd6a99c23d4a4"
+        },
+        "run": "ledger-f9c2d5ba36f279d709bcd6a99c23d4a4"
+      }
     }
   }
 ]

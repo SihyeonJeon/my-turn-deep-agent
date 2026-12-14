@@ -1,0 +1,158 @@
+[
+  {
+    "kind": "draft_model",
+    "data": "anthropic:claude-haiku-5-5"
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "task",
+      "args": {
+        "subagent_type": "worker-reply",
+        "description": "Draft the worker reply. Read these files: /item.json, /report-1.txt."
+      },
+      "id": "delegate-worker-reply",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "read_file",
+      "args": {
+        "file_path": "/item.json"
+      },
+      "id": "toolu_01EMbRSyVkgQKaJSHS9hKPqu",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "read_file",
+      "args": {
+        "file_path": "/report-1.txt"
+      },
+      "id": "toolu_013ypVJsakfRk6kyu6REwSCV",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "submit_reply",
+      "args": {
+        "mode": "choice",
+        "quote_from_report": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
+        "options": [
+          {
+            "label": "A안",
+            "quote": "A의 첫 문장은 망원경 대기 줄을 가리키고",
+            "file": "/report-1.txt"
+          },
+          {
+            "label": "B안",
+            "quote": "B의 첫 문장은 입장 방법을 적었습니다.",
+            "file": "/report-1.txt"
+          }
+        ]
+      },
+      "id": "toolu_01WydgmJY58c2EEbjWeMMrxd",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_verified",
+    "data": {
+      "draft": "“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\n\nedit로 운영자 답변을 입력하세요.",
+      "quote": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
+      "mode": "choice",
+      "options": [
+        {
+          "label": "A안",
+          "quote": "A의 첫 문장은 망원경 대기 줄을 가리키고",
+          "file": "/report-1.txt"
+        },
+        {
+          "label": "B안",
+          "quote": "B의 첫 문장은 입장 방법을 적었습니다.",
+          "file": "/report-1.txt"
+        }
+      ],
+      "files": [
+        "/item.json",
+        "/report-1.txt"
+      ]
+    }
+  },
+  {
+    "kind": "interrupt",
+    "data": [
+      {
+        "action_requests": [
+          {
+            "name": "dispatch",
+            "args": {
+              "body": "“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\n\nedit로 운영자 답변을 입력하세요."
+            },
+            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\\n\\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\\n\\nedit로 운영자 답변을 입력하세요.'}"
+          }
+        ],
+        "review_configs": [
+          {
+            "action_name": "dispatch",
+            "allowed_decisions": [
+              "edit",
+              "reject"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "kind": "review_input",
+    "data": {
+      "action": "edit",
+      "text": "입구 표지는 망원경 대기 줄을 첫 문장에 적은 A안으로 확정합니다.",
+      "at": "2027-02-15T10:00:00+09:00",
+      "suppress": false
+    }
+  },
+  {
+    "kind": "outbox",
+    "data": {
+      "body": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n입구 표지는 망원경 대기 줄을 첫 문장에 적은 A안으로 확정합니다.",
+      "local": true
+    }
+  },
+  {
+    "kind": "review_receipt",
+    "data": {
+      "state": "edit",
+      "same_checkpoint": "ledger-5f238e1ac7c29360848e1b47681694fd"
+    }
+  },
+  {
+    "kind": "approve_refused",
+    "data": {
+      "message": "운영자 답변이 필요합니다. edit로 회신을 입력하세요."
+    }
+  },
+  {
+    "kind": "closed_item",
+    "data": {
+      "key": "entrance-sign-final-copy",
+      "status": "done",
+      "closed_by": {
+        "decision": "edit",
+        "kind": "operator_reply",
+        "reply": {
+          "body": "보조 에이전트입니다. 운영자 승인에 따라 회신합니다.\n“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n입구 표지는 망원경 대기 줄을 첫 문장에 적은 A안으로 확정합니다.",
+          "id": "ledger-5f238e1ac7c29360848e1b47681694fd"
+        },
+        "run": "ledger-5f238e1ac7c29360848e1b47681694fd"
+      }
+    }
+  }
+]

@@ -1,0 +1,148 @@
+{
+  "topic": "starhall",
+  "item": "entrance-sign-final-copy",
+  "draft": "“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\n\nedit로 운영자 답변을 입력하세요.",
+  "mode": "choice",
+  "model": "anthropic:claude-haiku-5-5",
+  "frames": [
+    {
+      "input_sha256": "48ce3134b8cb5d03f05ebd5a6292dd40354b86298a20f8b3865140660372e995",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_01EMbRSyVkgQKaJSHS9hKPqu",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/item.json"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          },
+          {
+            "id": "toolu_013ypVJsakfRk6kyu6REwSCV",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/report-1.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/item.json"
+            },
+            "id": "toolu_01EMbRSyVkgQKaJSHS9hKPqu",
+            "type": "tool_call"
+          },
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/report-1.txt"
+            },
+            "id": "toolu_013ypVJsakfRk6kyu6REwSCV",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 1523,
+          "output_tokens": 104,
+          "total_tokens": 1627,
+          "input_token_details": {
+            "cache_read": 1519,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 0,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "d4c01f05182e9a0d3be92d1e55db14a3fb1eb38557bce669ff257c9298457d5d",
+      "output": {
+        "content": [
+          {
+            "signature": "CAQSzwoKEAgUGAI4AUIIdGhpbmtpbmcSDGo+30h/WFg10u4JyBoMBSnrho2gqC+fCi5VIjDdd4pLnCSwcYBr8CGMte9CSXSTI++ORRDXj7PqXDLL5omdDt949S8v+MEuXqFJEsAq7AlX47IhohVMh8rTcQD8er8yXcLDMDpm5JNQg9Rv7Sb2fwmNix5NYurCfS16Y66uEIrBqnwCgDqEFVOztvlEnHKWcfa28e4UYPkWdLAvQdYaUQvynXau+qRrd3kstTTMMxVpBnWpjZ0lz9LE9Him8YJ2XUppU7dMzle5aCBQ/sN0IQNyglJNBy/oBKxYDJ9kNNNVvdNqlym9kNxdwsoTokJpnMJ0GGPEOv4qfdYZZW81MSrTMpgUYQDxzb1O/LM83XJSgS1T6zmY7aPpiQnubD1d+kURBAlMuAjA2OvmGrfS/ZuqOPxkiAdGtUJTPLltZNqEKYlwdcblzUF1ykjVo1ixWLobwVEHAUM8G1Wz0rR+WUNBYJSdoiXybBHmp2ZS87YkrOYJx/8nEnBtgvuDSpWHeFP5uASCllKoQ//g7Y3slzzZLL8iGnqc+/U7+Sy9A1F6lCNXAD7E0kTSdWD1WMVIzzxHq7oyKGmiT4LKTH3FqPyVzI2vrK7qRW6tcrpXFFgeWhSaH9OuhomiL8QMaeMKrWOhMeokMMuJN5L8aUANxVoXjNHeCHhlTELFmAe6r/B508f1TZGnRlby5ehHmLIWrj7Ek8uTRGqIEYIPXIO2LKTG8tpN+Lzw2TT/mvZgH6k7kZ8CqsdfKScgWCCqL+EcFw9c3/HnkxKlgztUPBnHs23PtiE/CMFi6vuk+13zxV8QFpDwfsYq+s2P0A9dedV2zG7fRElQC544g/7pBbkO2sTXK6G7lzCgl4f3HuOesXZ+EPRkZIQY7hYQ8T5LCIiY1bdZZtALVc9JEPPgRJ0mw6T56C/7xZTAI6TFPL73A4sw6uMi0PrJLnOdlM30mqiHq0HxnjwAp0lWix13B3mZALkWrJx8+LThe/xAABHNTTWEt4ae6DPVJEzstAXb3eGsGrXfTlTvSGPCEpHeH3SplvzIHha+R2Mk5LugnVssvVvk5TjNGAWESfgvYnUhmXU2BvfWIHaPQH4Wp0PV04m1Dx4O7SSn8582d2ngYCkD6/d13Um1cwhk52Zh8RRLuJo6w5BNXnzhJhaFrlmHIXYooiY8tWjPJWuSEoToJlBxOaQEIWbwCiz94X4701zwJq6kY9uKAhRS77rqHtcr4TRUXH6/iBmnsDQaztwbIBxygyMPKuvctvizooeu8Yn9qGuS446moTBD4mtPLlGca9NWXYVZzmPFb2c6lBsJDHhy10dctOtMS+cRArlcLlkQIhvCsI/mWbaLyGfgsSdHnDB+24qiueZn4ebyucZlp8fxSnPrfOfZR4q/0P+J+4wVmGp6r5KGGSrbrKzh9H0Jt3I/ZkmANo/cRFZjx69dZ5AqnqC63w7zyB6TwkGXI+JSCL2Ln9GHDp3K0NfQrQ4iAZz3npV4pUeO2JbH9ZUCgn/59BJ4wl4lexADw7JGvslEzj3Wxj0j3X8/i9KLz2lf0rZpa9MNWj3x+bdY+ZsP4ZYbrl1CqxL8OHWXs2QFdN2/wKO1M1mh439ZpVo6zs/ViCKIYP8kI4VK1Jt/7oV04qE6buWaydNyk5dnIDAWzNBnvv/9HIwHul164cr3GnyxK39ZQR/UCDv15qZU6fnulwU11M+cieWFxz9XrnQ4c2k0uoqUnJLrGZLQV5Uh1soTd4exCWUHiuHTtxUMi8RHiBMrCXa7oi0TliC3nrHG3tEYAQ==",
+            "thinking": "",
+            "type": "thinking"
+          },
+          {
+            "id": "toolu_01WydgmJY58c2EEbjWeMMrxd",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "mode": "choice",
+              "quote_from_report": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
+              "options": [
+                {
+                  "label": "A안",
+                  "quote": "A의 첫 문장은 망원경 대기 줄을 가리키고",
+                  "file": "/report-1.txt"
+                },
+                {
+                  "label": "B안",
+                  "quote": "B의 첫 문장은 입장 방법을 적었습니다.",
+                  "file": "/report-1.txt"
+                }
+              ]
+            },
+            "name": "submit_reply",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_reply",
+            "args": {
+              "mode": "choice",
+              "quote_from_report": "입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.",
+              "options": [
+                {
+                  "label": "A안",
+                  "quote": "A의 첫 문장은 망원경 대기 줄을 가리키고",
+                  "file": "/report-1.txt"
+                },
+                {
+                  "label": "B안",
+                  "quote": "B의 첫 문장은 입장 방법을 적었습니다.",
+                  "file": "/report-1.txt"
+                }
+              ]
+            },
+            "id": "toolu_01WydgmJY58c2EEbjWeMMrxd",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 2552,
+          "output_tokens": 508,
+          "total_tokens": 3060,
+          "input_token_details": {
+            "cache_read": 1519,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 1031,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 264
+          }
+        }
+      }
+    }
+  ]
+}

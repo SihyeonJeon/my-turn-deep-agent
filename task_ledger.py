@@ -4,6 +4,7 @@ import fcntl
 import json
 import os
 import re
+import sys
 import time
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -21,7 +22,7 @@ from pydantic import BaseModel, Field
 from agent import Document, Tape, encode, fingerprint, make_model, message_input, usage
 from redact import assert_clean
 from run import write_record
-from workspace import HAIKU, SONNET, Packet, notes, prepare_review, review as resume_review
+from workspace import HAIKU, SONNET, Packet, desk, notes, prepare_review, review as resume_review
 
 Timing = Literal["immediate", "digest", "wait"]
 Category = Literal["topic", "name", "account", "verify", "credit", "policy", "contact",
@@ -617,7 +618,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
     return result
 
 
-def review_item(root,topic,key,*,model=HAIKU,tape=None):
+def review_item(root,topic,key,*,model=HAIKU,tape=None,client=None):
     from reply_draft import draft_reply
     if not re.fullmatch(KEY,topic) or not re.fullmatch(KEY,key):
         raise ValueError("Invalid item key.")
@@ -639,10 +640,44 @@ def review_item(root,topic,key,*,model=HAIKU,tape=None):
         with (root/"traces"/f"{run}.jsonl").open("a",encoding="utf-8") as log:
             def emit(kind,data):
                 write_record(log,kind,data)
-            payload=draft_reply(job,item,tape["model"] if tape else model,emit,tape)
-            prepare_review(root,run,packet,payload,emit)
-        save(root/"ledger_reviews"/f"{run}.json",{"topic":topic,"item":key,"revision":item["updated"]})
-    return {"run":run,"topic":topic,"item":key,"draft":payload}
+            reply=draft_reply(job,item,tape["model"] if tape else model,emit,tape,client=client)
+            prepare_review(root,run,packet,reply["draft"],emit,policy=reply)
+        save(root/"ledger_reviews"/f"{run}.json",
+             {"topic":topic,"item":key,"revision":item["updated"],"mode":reply["mode"]})
+    return {"run":run,"topic":topic,"item":key,**reply}
+
+
+def review_ledger_item(root, run, decision, text=None, *, at=None, suppress=False):
+    if not re.fullmatch(r"ledger-[0-9a-f]{32}",run):
+        raise ValueError("Invalid review ID.")
+    link=load(root/"ledger_reviews"/f"{run}.json")
+    if not link:
+        raise ValueError("This review has no ledger item.")
+    job=root/"jobs"/link["topic"]
+    with locked(job):
+        path=job/"items"/f"{link['item']}.json"
+        item=load(path)
+        accepted=decision in {"approve","edit"}
+        already_closed=item and item.get("review")=={"run":run,"decision":decision}
+        if accepted and (not item or item["updated"]!=link["revision"]
+                         or (item["status"] not in OPEN and not already_closed)):
+            raise ValueError("Open a review for the latest item revision.")
+        result=resume_review(root,run,decision,text,at=at,suppress=suppress)
+        if item and not already_closed:
+            item["review"]={"run":run,"decision":decision}
+            if item["status"] in OPEN and (not accepted or "mode" in link):
+                closed_by=item["review"]
+                if accepted:
+                    with desk(root) as db:
+                        reply=db.execute("SELECT id,body FROM replies WHERE id=?",(run,)).fetchone()
+                    if not reply:
+                        raise ValueError("The approved reply is missing from the local outbox.")
+                    closed_by={**closed_by,"kind":"operator_reply","reply":dict(reply)}
+                item.update(status="done" if accepted else "dropped",closed_by=closed_by,
+                            closed_at=result.get("at") or (at or datetime.now(timezone.utc)).isoformat(),
+                            digest_at=None)
+            save(path,item)
+        return {**result,"item_status":item["status"] if item else None}
 
 
 def list_jobs(root):
@@ -656,7 +691,7 @@ def main():
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
     from notice_policy import delivery_messages, drain, job_notices, register, timing_value
     from preferences import DEFAULT_FILE, read_preferences
-    from ledger_view import event_line, excerpt, standing_text
+    from ledger_view import event_line, excerpt, outbox_text, review_text, standing_text
     from slack_intake import SlackReport, render_unassigned, route_report
     parser.add_argument("--timing",type=timing_value)
     parser.add_argument("--preferences",type=Path,default=DEFAULT_FILE)
@@ -668,19 +703,23 @@ def main():
         cmd.add_argument("--tapes",type=Path,default=Path("tapes-ledger"))
         cmd.add_argument("--cascade",action="store_true")
         cmd.add_argument("--json",action="store_true",help="Print JSON Lines instead of the reading view.")
+        cmd.add_argument("--compact",action="store_true",help="Show episode outcomes and notice quotations with less context.")
     sub.add_parser("list")
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
     cmd.add_argument("key")
     cmd.add_argument("--draft-tape",type=Path)
     cmd.add_argument("--draft-model",default=HAIKU)
-    cmd.add_argument("--readable",action="store_true")
+    cmd.add_argument("--readable",action="store_true",help=argparse.SUPPRESS)
+    cmd.add_argument("--json",action="store_true")
     cmd=sub.add_parser("review")
     cmd.add_argument("run")
     cmd.add_argument("decision",choices=["approve","edit","reject","cancel"])
     cmd.add_argument("--text-file",type=Path)
     cmd.add_argument("--suppress",action="store_true")
     cmd.add_argument("--at",type=datetime.fromisoformat)
+    cmd.add_argument("--json",action="store_true")
+    sub.add_parser("outbox").add_argument("--json",action="store_true")
     opts=parser.parse_args()
     if opts.mode=="list":
         print(encode(list_jobs(opts.state)));return 0
@@ -689,33 +728,26 @@ def main():
             parser.error("The draft recording file is missing.")
         result=review_item(opts.state,opts.topic,opts.key,model=opts.draft_model,
                            tape=load(opts.draft_tape) if opts.draft_tape else None)
-        if opts.readable:
-            print(f"승인 대기 · {result['run']}\n\n{result['draft']}")
-        else:
+        if opts.json:
             print(encode(result))
+        else:
+            heading="승인 대기" if result["mode"]=="approval" else "운영자 답변 필요"
+            print(f"{heading} · {result['run']}\n\n{result['draft']}")
         return 0
     if opts.mode=="review":
-        if not re.fullmatch(r"ledger-[0-9a-f]{32}",opts.run):
-            parser.error("Invalid review ID.")
         text=opts.text_file.read_text().strip() if opts.text_file else None
-        link=load(opts.state/"ledger_reviews"/f"{opts.run}.json")
-        if not link:
-            parser.error("This review has no ledger item.")
-        job=opts.state/"jobs"/link["topic"]
-        with locked(job):
-            path=job/"items"/f"{link['item']}.json"
-            item=load(path)
-            if opts.decision in {"approve","edit"} and (not item or item["status"] not in OPEN
-                                                        or item["updated"]!=link["revision"]):
-                parser.error("Open a review for the latest item revision.")
-            result=resume_review(opts.state,opts.run,opts.decision,text,at=opts.at,suppress=opts.suppress)
-            if item:
-                item["review"]={"run":opts.run,"decision":opts.decision}
-                if item["status"] in OPEN and opts.decision in {"reject","cancel"}:
-                    item.update(status="dropped",closed_by=item["review"],
-                                closed_at=(opts.at or datetime.now(timezone.utc)).isoformat(),digest_at=None)
-                save(path,item)
-        print(encode(result));return 0
+        try:
+            result=review_ledger_item(opts.state,opts.run,opts.decision,text,at=opts.at,suppress=opts.suppress)
+        except ValueError as error:
+            print(error,file=sys.stderr)
+            return 2
+        print(encode(result) if opts.json else review_text(result))
+        return 0
+    if opts.mode=="outbox":
+        with desk(opts.state) as db:
+            rows=[dict(row) for row in db.execute("SELECT * FROM replies ORDER BY at,id")]
+        print(encode(rows) if opts.json else outbox_text(rows))
+        return 0
     paths=sorted(opts.input.glob("*.json")) if opts.input.is_dir() else [opts.input]
     packets=[]
     for path in paths:
@@ -763,7 +795,9 @@ def main():
                               "gate":"unassigned","unassigned_tag":tag,"notices":notices,"changes":[]}),flush=True)
             else:
                 detail=excerpt(event.text.lstrip().removeprefix(tag))
-                print(f"{event.at.astimezone(KST):%m/%d %H:%M} · {tag} · {detail} → 배정 보류",flush=True)
+                print(f"{event.at.astimezone(KST):%m/%d %H:%M} · {tag} · 배정 보류",flush=True)
+                if not opts.compact and detail:
+                    print(f"  {detail}",flush=True)
                 for notice in notices:
                     print(notice["text"], flush=True)
             continue
@@ -795,14 +829,15 @@ def main():
         if json_view:
             print(encode(result),flush=True)
         else:
-            print(event_line(event,result,timing),flush=True)
+            print(event_line(event,result,timing,compact=opts.compact),flush=True)
             for notice in result["notices"]:
                 print(notice["text"],flush=True)
     if not json_view and packets and not ends_with_batch:
         snapshot={"at":packets[-1][0].at.astimezone(KST).isoformat(),"jobs":list_jobs(opts.state)}
-        print("\n"+standing_text(snapshot,labels,markdown=False),end="")
         unassigned=[load(path) for path in sorted(unassigned_path.glob("*.json"))]
-        if unassigned:
+        print("\n"+standing_text(snapshot,labels,markdown=False,counts_only=opts.compact,
+                                 unassigned=len(unassigned)),end="")
+        if unassigned and not opts.compact:
             print("\n"+render_unassigned(unassigned,markdown=False),end="")
     return int(errors)
 

@@ -104,6 +104,9 @@ def desk(root):
                 at TEXT NOT NULL, payload TEXT NOT NULL, state TEXT NOT NULL,
                 decision TEXT
             );
+            CREATE TABLE IF NOT EXISTS review_policies (
+                run_id TEXT PRIMARY KEY, mode TEXT NOT NULL, quote TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS replies (
                 id TEXT PRIMARY KEY, event_id TEXT NOT NULL, body TEXT NOT NULL, at TEXT NOT NULL
             );
@@ -288,7 +291,7 @@ class ReviewModel(BaseChatModel):
         return ChatResult(generations=[ChatGeneration(message=answer)])
 
 
-def review_graph(root, row, saver, emit):
+def review_graph(root, row, saver, emit, mode=None):
     @tool(return_direct=True)
     def dispatch(body: str) -> str:
         """Queue an assistant's reviewed reply in the local outbox."""
@@ -305,9 +308,10 @@ def review_graph(root, row, saver, emit):
     def only_dispatch(req, handler):
         return handler(req.override(tools=[t for t in req.tools if getattr(t, "name", "") == "dispatch"]))
 
+    decisions = ["edit", "reject"] if mode in {"choice", "information"} else ["approve", "edit", "reject"]
     return create_deep_agent(model=ReviewModel(body=row["payload"]), middleware=[only_dispatch],
                              tools=[dispatch], checkpointer=saver,
-                             interrupt_on={"dispatch": {"allowed_decisions": ["approve", "edit", "reject"]}})
+                             interrupt_on={"dispatch": {"allowed_decisions": decisions}})
 
 
 @contextmanager
@@ -317,11 +321,11 @@ def review_lock(root):
         yield
 
 
-def prepare_review(root, run_id, packet, payload, emit):
+def prepare_review(root, run_id, packet, payload, emit, *, policy=None):
     row = {"run_id": run_id, "event_id": packet.id, "topic": packet.topic,
            "at": packet.at.isoformat(), "payload": payload}
     with review_lock(root), SqliteSaver.from_conn_string(str(root / "checkpoints.sqlite")) as saver:
-        graph = review_graph(root, row, saver, emit)
+        graph = review_graph(root, row, saver, emit, policy["mode"] if policy else None)
         cfg = {"configurable": {"thread_id": run_id}}
         result = graph.invoke({"messages": [("user", "검토할 회신을 열어 주세요.")]}, cfg)
         interrupts = result.get("__interrupt__", [])
@@ -329,6 +333,8 @@ def prepare_review(root, run_id, packet, payload, emit):
             raise ValueError("Review did not interrupt.")
         with desk(root) as db:
             db.execute("INSERT INTO review_state VALUES (?,?,?,?,?,'pending',NULL)", tuple(row.values()))
+            if policy:
+                db.execute("INSERT INTO review_policies VALUES (?,?,?)", (run_id, policy["mode"], policy["quote"]))
         emit("interrupt", [item.value for item in interrupts])
 
 
@@ -342,13 +348,18 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
         raise ValueError("Edit requires text.")
     with review_lock(root), desk(root) as db:
         row = db.execute("SELECT * FROM review_state WHERE run_id=?", (run_id,)).fetchone()
-        if not row or row["state"] not in {"pending", "resuming"}:
+        policy = db.execute("SELECT mode, quote FROM review_policies WHERE run_id=?", (run_id,)).fetchone()
+        if policy and action == "approve" and policy["mode"] != "approval":
+            raise ValueError("운영자 답변이 필요합니다. edit로 회신을 입력하세요.")
+        if not row or (row["state"] not in {"pending", "resuming"} and not (policy and row["state"] == action)):
             raise ValueError("No pending review.")
         confirmed = {"action": action, "text": text, "at": at.isoformat(), "suppress": suppress}
-        if row["state"] == "resuming":
+        if row["state"] != "pending":
             confirmed = json.loads(row["decision"])
             if (confirmed["action"], confirmed["text"], confirmed["suppress"]) != (action, text, suppress):
                 raise ValueError("Retry the previous review decision.")
+            if row["state"] == action:
+                return {"run": run_id, "status": action, "at": confirmed["at"]}
         db.execute("UPDATE review_state SET state='resuming',decision=? WHERE run_id=?",
                    (encode(confirmed), run_id))
     def emit(kind, data):
@@ -357,13 +368,15 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
     emit("review_input", confirmed)
     decision = {"type": action}
     if action == "edit":
-        decision["edited_action"] = {"name": "dispatch", "args": {
-            "body": "보조 에이전트입니다. 운영자가 고친 회신을 전달합니다.\n“" + text + "”"
-        }}
+        body = "보조 에이전트입니다. 운영자가 고친 회신을 전달합니다.\n“" + text + "”"
+        if policy:
+            from reply_draft import approved_reply
+            body = approved_reply(policy["quote"], text)
+        decision["edited_action"] = {"name": "dispatch", "args": {"body": body}}
     if action in {"reject", "cancel"}:
         decision = {"type": "reject", "message": "운영자가 회신을 중단했습니다."}
     with review_lock(root), SqliteSaver.from_conn_string(str(root / "checkpoints.sqlite")) as saver:
-        graph = review_graph(root, row, saver, emit)
+        graph = review_graph(root, row, saver, emit, policy["mode"] if policy else None)
         cfg = {"configurable": {"thread_id": run_id}}
         before = graph.get_state(cfg)
         if before.interrupts:
@@ -379,7 +392,10 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
         with desk(root) as db:
             db.execute("UPDATE review_state SET state=? WHERE run_id=?", (action, run_id))
     emit("review_receipt", {"state": action, "same_checkpoint": run_id})
-    return {"run": run_id, "status": action}
+    result = {"run": run_id, "status": action}
+    if policy:
+        result["at"] = confirmed["at"]
+    return result
 
 
 def stamp_result(root, run_id, packet, assessment, result):

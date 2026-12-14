@@ -45,6 +45,7 @@ def approved_reply(quote, answer):
 
 
 EXPLICIT_CONSENT = re.compile(r"승인|동의|허가|허용|approve|consent|authorize|allow", re.I)
+CHOICE_REQUEST = re.compile(r"중에?\s*(?:하나를?\s*)?(?:골라|선택|정해|확정)|\b(?:choose|pick)\s+(?:one|between)\b", re.I)
 OWNER_INPUT = re.compile(r"또는|중 하나|\bvs\.?\b|\b(?:either|choose|pick)\b|연락처|비밀번호|결제|인증 코드", re.I)
 
 
@@ -119,6 +120,8 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
             return "Copy the current source quote verbatim from /report-1.txt."
         reports = {name: text for name, text in files.items() if name.startswith("/report-")}
         choices = options or []
+        if mode != "choice" and CHOICE_REQUEST.search(quote):
+            return "The current request asks for a selection. List the source options in choice mode."
         draft = f"“{quote}”"
         if mode == "approval":
             if not EXPLICIT_CONSENT.search(quote) or OWNER_INPUT.search(quote + " " + item["action"]):

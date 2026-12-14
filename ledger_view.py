@@ -63,6 +63,7 @@ def event_line(event, result, timing, *, compact=False):
 
 def review_text(result):
     status={"approve":"회신을 승인했습니다.", "edit":"고친 회신을 승인했습니다.",
+            "done":"운영자가 처리했습니다.",
             "reject":"회신을 폐기했습니다.", "cancel":"회신을 취소했습니다."}[result["status"]]
     if result["item_status"]=="done":
         return status+" 로컬 발송함에 넣고 항목을 닫았습니다."

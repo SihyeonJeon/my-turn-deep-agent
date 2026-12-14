@@ -43,7 +43,7 @@ For a relay, set reply_fact to the file path of the dated founder response under
 
 
 class Fact(BaseModel):
-    kind: Literal["notice", "input", "outcome", "answer", "approve", "edit", "reject", "cancel", "resolved"]
+    kind: Literal["notice", "input", "outcome", "answer", "approve", "edit", "done", "reject", "cancel", "resolved"]
     at: datetime
     text: str = Field(min_length=1, max_length=2500)
     suppress: bool = False
@@ -342,6 +342,10 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
     at = at or utcnow()
     if at.utcoffset() is None:
         raise ValueError("Time zone required.")
+    if action == "done":
+        text = " ".join((text or "").split()) or None
+        if text and len(text) > 2500:
+            raise ValueError("완료 메모는 2500자까지 적을 수 있습니다.")
     if text:
         assert_clean(text)
     if action == "edit" and not (text or "").strip():
@@ -349,6 +353,10 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
     with review_lock(root), desk(root) as db:
         row = db.execute("SELECT * FROM review_state WHERE run_id=?", (run_id,)).fetchone()
         policy = db.execute("SELECT mode, quote FROM review_policies WHERE run_id=?", (run_id,)).fetchone()
+        if action == "done" and (not policy or policy["mode"] != "information"):
+            raise ValueError("done은 운영자가 할 일에 사용합니다.")
+        if policy and action == "approve" and policy["mode"] == "information":
+            raise ValueError("처리했으면 done을 선택하세요. 회신을 적으려면 edit를 선택하세요.")
         if policy and action == "approve" and policy["mode"] != "approval":
             raise ValueError("운영자 답변이 필요합니다. edit로 회신을 입력하세요.")
         if not row or (row["state"] not in {"pending", "resuming"} and not (policy and row["state"] == action)):
@@ -373,6 +381,11 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
             from reply_draft import approved_reply
             body = approved_reply(policy["quote"], text)
         decision["edited_action"] = {"name": "dispatch", "args": {"body": body}}
+    if action == "done":
+        body = "보조 에이전트입니다. 운영자가 요청을 처리했습니다."
+        if text:
+            body += f" 메모 · {text}"
+        decision = {"type": "edit", "edited_action": {"name": "dispatch", "args": {"body": body}}}
     if action in {"reject", "cancel"}:
         decision = {"type": "reject", "message": "운영자가 회신을 중단했습니다."}
     with review_lock(root), SqliteSaver.from_conn_string(str(root / "checkpoints.sqlite")) as saver:
@@ -384,10 +397,9 @@ def review(root, run_id, action, text=None, at=None, suppress=False):
         after = graph.get_state(cfg)
         if after.interrupts or after.next:
             raise ValueError("Review did not complete.")
-        kind = action
-        fact = Fact(kind=kind, at=datetime.fromisoformat(confirmed["at"]),
-                    text=text or row["payload"], suppress=suppress,
-                    author="founder" if text else "assistant")
+        fact = Fact(kind=action, at=datetime.fromisoformat(confirmed["at"]),
+                    text=text or (body if action == "done" else row["payload"]), suppress=suppress,
+                    author="founder" if text or action == "done" else "assistant")
         add_fact(root, row["topic"], fact, key=f"review-{run_id}")
         with desk(root) as db:
             db.execute("UPDATE review_state SET state=? WHERE run_id=?", (action, run_id))

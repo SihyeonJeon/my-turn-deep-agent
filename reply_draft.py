@@ -33,12 +33,19 @@ For a choice, never pick. Use choice and list every stated alternative with its 
 distinct exact sentence or clause describing it. Report names are /report-N.txt. For a personal
 fact, login, confirmation of work actually done, or another owner-only action, use information.
 When unsure, require owner input. Call submit_reply only after looking up the evidence."""
+OWNER_STEPS = """
+For information mode, give up to four owner_steps copied exactly from the reports. Include only
+instructions or details for the owner's action, such as where, which account, or what to send.
+Omit guesses and worker-only follow-up. Each step supplies the exact quote and its report file."""
 
 
-class ReplyOption(BaseModel):
-    label: str
+class ReplyEvidence(BaseModel):
     quote: str
     file: str
+
+
+class ReplyOption(ReplyEvidence):
+    label: str
 
 
 def approved_reply(quote, answer):
@@ -106,6 +113,8 @@ def draft_reply(job, item, model, emit, tape=None):
 
 
 def _draft_with_model(job, item, model, emit, tape=None):
+    owner_actions = not tape or tape.get("owner_actions", False)
+    prompt = PROMPT + OWNER_STEPS if owner_actions else PROMPT
     counts = Counter()
     files = {"/item.json": json.dumps(screen(item, counts), ensure_ascii=False, sort_keys=True, indent=2)}
     sources = [item["source"]]
@@ -135,6 +144,7 @@ def _draft_with_model(job, item, model, emit, tape=None):
         next_step: str = "",
         step_quote: str = "",
         options: list[ReplyOption] | None = None,
+        owner_steps: list[ReplyEvidence] | None = None,
     ) -> str:
         """Submit a consent answer or an evidence-backed request for the owner's answer."""
         if not files.keys() <= opened:
@@ -176,10 +186,27 @@ def _draft_with_model(job, item, model, emit, tape=None):
                 if sentence not in quoted and sentence in reports[entry.file]:
                     draft += f"\n근거 문장 · “{sentence}”"
                     quoted.add(sentence)
-        draft += "\n\nedit로 운영자 답변을 입력하세요." if mode != "approval" else ""
+        steps = []
+        if mode == "information" and owner_actions:
+            verified_steps = {}
+            for step in owner_steps or []:
+                if (step.quote.strip() and step.quote != quote
+                        and step.quote in files.get(step.file, "")
+                        and step.quote in reports.get(step.file, "")):
+                    verified_steps.setdefault(step.quote, step)
+                else:
+                    emit("draft_owner_step_omitted", {"file": step.file})
+            steps = list(verified_steps.values())[:4]
+            for step in steps:
+                draft += f"\n- “{step.quote}”"
+            draft += "\n\n처리했으면 done을 선택하세요. --text-file로 메모를 남길 수 있습니다."
+        elif mode != "approval":
+            draft += "\n\nedit로 운영자 답변을 입력하세요."
         assert_clean(draft)
         result[:] = [{"draft": draft, "quote": quote, "mode": mode,
                       "options": [entry.model_dump() for entry in choices]}]
+        if mode == "information" and owner_actions:
+            result[0]["owner_steps"] = [step.model_dump() for step in steps]
         return draft
 
     @wrap_tool_call
@@ -202,7 +229,7 @@ def _draft_with_model(job, item, model, emit, tape=None):
         if calls > 6:
             raise DraftUnavailable("The reply drafting lookup budget was exhausted.")
         tools = [tool for tool in req.tools if tool.name in {"read_file", "submit_reply"}]
-        system = SystemMessage(content=PROMPT)
+        system = SystemMessage(content=prompt)
         messages = [message_input(m) for m in [system, *req.messages]]
         response = handler(req.override(tools=tools, system_message=system))
         for message in response.result:
@@ -221,7 +248,7 @@ def _draft_with_model(job, item, model, emit, tape=None):
         path = Path(directory)
         for name, body in files.items():
             (path / name[1:]).write_text(body)
-        child = create_deep_agent(model=client, system_prompt=PROMPT, tools=[submit_reply],
+        child = create_deep_agent(model=client, system_prompt=prompt, tools=[submit_reply],
                                   backend=FilesystemBackend(root_dir=path, virtual_mode=True),
                                   middleware=[scope, audit], name=NAME)
         request = "Draft the worker reply. Read these files: " + ", ".join(files) + "."

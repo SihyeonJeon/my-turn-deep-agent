@@ -657,7 +657,7 @@ def review_ledger_item(root, run, decision, text=None, *, at=None, suppress=Fals
     with locked(job):
         path=job/"items"/f"{link['item']}.json"
         item=load(path)
-        accepted=decision in {"approve","edit"}
+        accepted=decision in {"approve","edit","done"}
         already_closed=item and item.get("review")=={"run":run,"decision":decision}
         if accepted and (not item or item["updated"]!=link["revision"]
                          or (item["status"] not in OPEN and not already_closed)):
@@ -714,7 +714,7 @@ def main():
     cmd.add_argument("--json",action="store_true")
     cmd=sub.add_parser("review")
     cmd.add_argument("run")
-    cmd.add_argument("decision",choices=["approve","edit","reject","cancel"])
+    cmd.add_argument("decision",choices=["approve","edit","done","reject","cancel"])
     cmd.add_argument("--text-file",type=Path)
     cmd.add_argument("--suppress",action="store_true")
     cmd.add_argument("--at",type=datetime.fromisoformat)
@@ -731,7 +731,8 @@ def main():
         if opts.json:
             print(encode(result))
         else:
-            heading="승인 대기" if result["mode"]=="approval" else "운영자 답변 필요"
+            heading={"approval":"승인 대기","choice":"운영자 답변 필요",
+                     "information":"운영자가 할 일"}[result["mode"]]
             print(f"{heading} · {result['run']}\n\n{result['draft']}")
         return 0
     if opts.mode=="review":

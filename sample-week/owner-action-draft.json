@@ -1,0 +1,153 @@
+{
+  "topic": "windmap",
+  "item": "windmap-final-submit",
+  "owner_actions": true,
+  "model": "anthropic:claude-haiku-5-5",
+  "mode": "information",
+  "draft": "“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”\n- “인쇄소에서는 작업자 계정에 업로드 권한만 주고, 발주자 계정에 최종 제출 버튼을 둡니다.”\n- “최종 제출 마감은 2027-02-19 16:00 KST입니다.”\n\n처리했으면 done을 선택하세요. --text-file로 메모를 남길 수 있습니다.",
+  "frames": [
+    {
+      "input_sha256": "4c3f8541045cdef3130adb91891e9050e15afa6a4a5a642f198d6a60a8d3426b",
+      "output": {
+        "content": [
+          {
+            "id": "toolu_013ZJGkf1Dn1QETd2iVAPZAt",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/item.json"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          },
+          {
+            "id": "toolu_01EX4fJb2AKScy7ZUYhHuHin",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "file_path": "/report-1.txt"
+            },
+            "name": "read_file",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/item.json"
+            },
+            "id": "toolu_013ZJGkf1Dn1QETd2iVAPZAt",
+            "type": "tool_call"
+          },
+          {
+            "name": "read_file",
+            "args": {
+              "file_path": "/report-1.txt"
+            },
+            "id": "toolu_01EX4fJb2AKScy7ZUYhHuHin",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 1730,
+          "output_tokens": 104,
+          "total_tokens": 1834,
+          "input_token_details": {
+            "cache_read": 0,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 1726,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 0
+          }
+        }
+      }
+    },
+    {
+      "input_sha256": "563bf6db54d141b230e695f008427a3cee743636bccf2426a73615c47f29469f",
+      "output": {
+        "content": [
+          {
+            "signature": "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",
+            "thinking": "",
+            "type": "thinking"
+          },
+          {
+            "id": "toolu_01EgTo27zYv9JFMDvM7YEYri",
+            "caller": {
+              "type": "direct"
+            },
+            "input": {
+              "mode": "information",
+              "quote_from_report": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요.",
+              "owner_steps": [
+                {
+                  "file": "/report-1.txt",
+                  "quote": "인쇄소에서는 작업자 계정에 업로드 권한만 주고, 발주자 계정에 최종 제출 버튼을 둡니다."
+                },
+                {
+                  "file": "/report-1.txt",
+                  "quote": "최종 제출 마감은 2027-02-19 16:00 KST입니다."
+                },
+                {
+                  "file": "/report-1.txt",
+                  "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+                }
+              ]
+            },
+            "name": "submit_reply",
+            "type": "tool_use",
+            "toolset_name": null
+          }
+        ],
+        "tool_calls": [
+          {
+            "name": "submit_reply",
+            "args": {
+              "mode": "information",
+              "quote_from_report": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요.",
+              "owner_steps": [
+                {
+                  "file": "/report-1.txt",
+                  "quote": "인쇄소에서는 작업자 계정에 업로드 권한만 주고, 발주자 계정에 최종 제출 버튼을 둡니다."
+                },
+                {
+                  "file": "/report-1.txt",
+                  "quote": "최종 제출 마감은 2027-02-19 16:00 KST입니다."
+                },
+                {
+                  "file": "/report-1.txt",
+                  "quote": "마감 시각 전에 발주자 계정에서 최종 제출해 주세요."
+                }
+              ]
+            },
+            "id": "toolu_01EgTo27zYv9JFMDvM7YEYri",
+            "type": "tool_call"
+          }
+        ],
+        "invalid_tool_calls": [],
+        "usage_metadata": {
+          "input_tokens": 3297,
+          "output_tokens": 683,
+          "total_tokens": 3980,
+          "input_token_details": {
+            "cache_read": 1726,
+            "cache_creation": 0,
+            "ephemeral_5m_input_tokens": 1569,
+            "ephemeral_1h_input_tokens": 0
+          },
+          "output_token_details": {
+            "reasoning": 384
+          }
+        }
+      }
+    }
+  ]
+}

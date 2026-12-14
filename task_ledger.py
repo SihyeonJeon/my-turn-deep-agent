@@ -617,7 +617,8 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
     return result
 
 
-def review_item(root,topic,key):
+def review_item(root,topic,key,*,model=HAIKU,tape=None):
+    from reply_draft import draft_reply
     if not re.fullmatch(KEY,topic) or not re.fullmatch(KEY,key):
         raise ValueError("Invalid item key.")
     job=root/"jobs"/topic
@@ -631,9 +632,15 @@ def review_item(root,topic,key):
         packet=Packet(id=key,topic=topic,at=datetime.now(timezone.utc),
                       report={"title":"검토 요청","text":item["action"]},
                       rules={"title":"검토","text":"운영자의 선택을 받습니다."})
-        payload=f"보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“{item['action']}”"
-        with (root/"traces"/f"{run}.jsonl").open("x",encoding="utf-8") as log:
-            prepare_review(root,run,packet,payload,lambda kind,data:write_record(log,kind,data))
+        if (root/"ledger_reviews"/f"{run}.json").exists():
+            raise ValueError("This item revision already has a review.")
+        if tape and (tape["topic"],tape["item"]) != (topic,key):
+            raise ValueError("The draft recording belongs to another item.")
+        with (root/"traces"/f"{run}.jsonl").open("a",encoding="utf-8") as log:
+            def emit(kind,data):
+                write_record(log,kind,data)
+            payload=draft_reply(job,item,tape["model"] if tape else model,emit,tape)
+            prepare_review(root,run,packet,payload,emit)
         save(root/"ledger_reviews"/f"{run}.json",{"topic":topic,"item":key,"revision":item["updated"]})
     return {"run":run,"topic":topic,"item":key,"draft":payload}
 
@@ -665,6 +672,9 @@ def main():
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
     cmd.add_argument("key")
+    cmd.add_argument("--draft-tape",type=Path)
+    cmd.add_argument("--draft-model",default=HAIKU)
+    cmd.add_argument("--readable",action="store_true")
     cmd=sub.add_parser("review")
     cmd.add_argument("run")
     cmd.add_argument("decision",choices=["approve","edit","reject","cancel"])
@@ -675,7 +685,15 @@ def main():
     if opts.mode=="list":
         print(encode(list_jobs(opts.state)));return 0
     if opts.mode=="review-item":
-        print(encode(review_item(opts.state,opts.topic,opts.key)));return 0
+        if opts.draft_tape and not opts.draft_tape.is_file():
+            parser.error("The draft recording file is missing.")
+        result=review_item(opts.state,opts.topic,opts.key,model=opts.draft_model,
+                           tape=load(opts.draft_tape) if opts.draft_tape else None)
+        if opts.readable:
+            print(f"승인 대기 · {result['run']}\n\n{result['draft']}")
+        else:
+            print(encode(result))
+        return 0
     if opts.mode=="review":
         if not re.fullmatch(r"ledger-[0-9a-f]{32}",opts.run):
             parser.error("Invalid review ID.")
@@ -728,6 +746,7 @@ def main():
                                          unassigned=sum(1 for _ in unassigned_path.glob("*.json")))
 
     ends_with_batch = False
+    cascade=opts.cascade or (opts.mode=="live" and opts.model is None)
     for index, (event, path) in enumerate(packets):
         if isinstance(event,SlackReport):
             assert_clean(event.text)
@@ -750,7 +769,7 @@ def main():
             continue
         if event.job_label:
             labels[event.topic]=event.job_label
-        model=opts.model or (HAIKU if opts.cascade else SONNET)
+        model=opts.model or (HAIKU if cascade else SONNET)
         tape=None
         if opts.mode=="recorded" or opts.mode=="events" and not (opts.model or opts.cascade):
             tape=load(opts.tapes/f"{path.stem}.json")
@@ -759,7 +778,7 @@ def main():
                 parser.error(f"Missing recording for {path.name}")
         if tape:
             legacy_stream=not tape.get("ledger_version")
-        result=run_event(opts.state,event,model,timing="digest" if legacy_stream else "wait",tape=tape,cascade=opts.cascade,
+        result=run_event(opts.state,event,model,timing="digest" if legacy_stream else "wait",tape=tape,cascade=cascade,
                          trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)

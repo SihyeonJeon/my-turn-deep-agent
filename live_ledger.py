@@ -14,7 +14,7 @@ from ledger_view import standing_text
 from redact import screen
 from notice_policy import delivery_messages, drain, job_notices, register, timing_value
 from preferences import DEFAULT_FILE, read_preferences
-from task_ledger import Incoming, SONNET, list_jobs, load, locked, run_event, save
+from task_ledger import HAIKU, Incoming, list_jobs, load, locked, run_event, save
 
 KST=timezone(timedelta(hours=9))
 
@@ -61,9 +61,9 @@ def record_read_result(state,event,result):
             receipt.unlink(missing_ok=True)
 
 
-def read_event(state,event,model,*,bootstrap=False):
+def read_event(state,event,model,*,bootstrap=False,cascade=False):
     try:
-        result=run_event(state,event,model,timing="wait",bootstrap=bootstrap,buffered=True)
+        result=run_event(state,event,model,timing="wait",bootstrap=bootstrap,buffered=True,cascade=cascade)
     except ValueError as error:
         # An input rejected before run_event opens its trace is still retryable.
         # Keep the event address only. The source body failed validation.
@@ -94,7 +94,7 @@ def snapshot_event(thread,stamp,aliases):
     )
 
 
-def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
+def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail,*,cascade=False):
     snapshot=snapshot_event(thread,stamp,config.get("private_aliases",[]))
     if snapshot:
         seeds=[snapshot]
@@ -108,7 +108,7 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
         seeds=[]
     failures=0
     for event in seeds:
-        result=read_event(state,event,model,bootstrap=True)
+        result=read_event(state,event,model,bootstrap=True,cascade=cascade)
         append(daily,{"kind":"bootstrap_event","topic":thread["topic"],"input_kind":event.kind,
                       "result":result})
         failures+=result["state"]=="error"
@@ -116,7 +116,7 @@ def seed_topic(thread,rows,config,state,stamp,timing,model,daily,from_tail):
 
 
 def run(config,output,timing,model,include_current=False,limit=1000,seed_open=False,owner_events=(),owner_activity=None,
-        quiet_hours=None, deliver_at=()):
+        quiet_hours=None, deliver_at=(), cascade=False):
     output.mkdir(mode=0o700,parents=True,exist_ok=True)
     cursor=output/"ledger-cursor.json"
     old=json.loads(cursor.read_text()) if cursor.is_file() else {}
@@ -151,7 +151,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
         baseline=tid not in old and not include_current
         if baseline or seed_open:
             seeded, failures=seed_topic(thread,rows,config,state,stamp,timing,model,daily,
-                                        from_tail=baseline)
+                                        from_tail=baseline,cascade=cascade)
             if failures and baseline:
                 continue
         else:
@@ -164,7 +164,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 "job_label":thread.get("label",""),
                 "text":f"기록된 답변의 시각: {original.at.isoformat()}\n"+original.text[:4200],
             })
-            result=read_event(state,event,model)
+            result=read_event(state,event,model,cascade=cascade)
             append(daily,{"kind":"verified_operator_event","topic":thread["topic"],
                           "original_at":original.at.isoformat(),"result":result})
         for item in rows:
@@ -176,7 +176,7 @@ def run(config,output,timing,model,include_current=False,limit=1000,seed_open=Fa
                 continue
             event=make_event(config,thread,item,identity,stamp+timedelta(microseconds=count))
             if event:
-                result=read_event(state,event,model)
+                result=read_event(state,event,model,cascade=cascade)
                 append(daily,{"kind":"transition","event_kind":event.kind,"topic":event.topic,
                               "observed_at":stamp.isoformat(),"result":result})
                 if result["state"]=="error":
@@ -222,7 +222,7 @@ def main():
     parser.add_argument("output",type=Path)
     parser.add_argument("--timing",type=timing_value)
     parser.add_argument("--preferences",type=Path,default=DEFAULT_FILE)
-    parser.add_argument("--model",default=os.getenv("MODEL",SONNET))
+    parser.add_argument("--model",default=os.getenv("MODEL"))
     parser.add_argument("--include-current",action="store_true")
     parser.add_argument("--seed-open",action="store_true")
     parser.add_argument("--owner-events",type=Path)
@@ -237,10 +237,10 @@ def main():
     activity=json.loads(args.owner_activity.read_text()) if args.owner_activity else None
     preferences=read_preferences(args.preferences)
     timing=args.timing if args.timing is not None else str(preferences.wait_minutes)
-    return run(json.loads(args.config.read_text()),args.output,timing,args.model,
+    return run(json.loads(args.config.read_text()),args.output,timing,args.model or HAIKU,
                include_current=args.include_current,limit=args.limit,seed_open=args.seed_open,
                owner_events=verified,owner_activity=activity,quiet_hours=preferences.quiet_hours,
-               deliver_at=preferences.active_delivery_times)
+               deliver_at=preferences.active_delivery_times,cascade=args.model is None)
 
 
 if __name__=="__main__":

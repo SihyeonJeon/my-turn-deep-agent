@@ -1,5 +1,66 @@
 [
   {
+    "kind": "draft_model",
+    "data": "anthropic:claude-haiku-5-5"
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "task",
+      "args": {
+        "subagent_type": "worker-reply",
+        "description": "Draft the worker reply. Read these files: /item.json, /report-1.txt."
+      },
+      "id": "delegate-worker-reply",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "read_file",
+      "args": {
+        "file_path": "/item.json"
+      },
+      "id": "toolu_014rmvSCweiVGtcyowNzzBsP",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "read_file",
+      "args": {
+        "file_path": "/report-1.txt"
+      },
+      "id": "toolu_01QYbpPjkza95xVMvt4TVMsi",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_tool_call",
+    "data": {
+      "name": "submit_reply",
+      "args": {
+        "body": "공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.",
+        "quote_from_report": "운영자가 공개를 승인해 주세요."
+      },
+      "id": "toolu_011Gh5R46uRTqND2arEWD5CS",
+      "type": "tool_call"
+    }
+  },
+  {
+    "kind": "draft_verified",
+    "data": {
+      "draft": "보조 에이전트입니다.\n“운영자가 공개를 승인해 주세요.”\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.",
+      "quote": "운영자가 공개를 승인해 주세요.",
+      "files": [
+        "/item.json",
+        "/report-1.txt"
+      ]
+    }
+  },
+  {
     "kind": "interrupt",
     "data": [
       {
@@ -7,9 +68,9 @@
           {
             "name": "dispatch",
             "args": {
-              "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“종이숲 소리 기록 공개용 최종 파일의 공개를 승인할지 결정”"
+              "body": "보조 에이전트입니다.\n“운영자가 공개를 승인해 주세요.”\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요."
             },
-            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다. 검토 대상은 다음과 같습니다.\\n“종이숲 소리 기록 공개용 최종 파일의 공개를 승인할지 결정”'}"
+            "description": "Tool execution requires approval\n\nTool: dispatch\nArgs: {'body': '보조 에이전트입니다.\\n“운영자가 공개를 승인해 주세요.”\\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.'}"
           }
         ],
         "review_configs": [
@@ -30,14 +91,14 @@
     "data": {
       "action": "approve",
       "text": null,
-      "at": "2026-12-13T11:24:29.253506+00:00",
+      "at": "2027-02-21T19:40:00+09:00",
       "suppress": false
     }
   },
   {
     "kind": "outbox",
     "data": {
-      "body": "보조 에이전트입니다. 검토 대상은 다음과 같습니다.\n“종이숲 소리 기록 공개용 최종 파일의 공개를 승인할지 결정”",
+      "body": "보조 에이전트입니다.\n“운영자가 공개를 승인해 주세요.”\n공개용 최종 파일과 시험본 파형 보고 감사합니다. 운영자의 공개 승인이 나기 전까지는 배포를 시작하지 말고, 공개본 첫 화면 게시와 리플릿 보관함 등록도 보류해 주세요.",
       "local": true
     }
   },

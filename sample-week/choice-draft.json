@@ -1,7 +1,7 @@
 {
   "topic": "starhall",
   "item": "entrance-sign-final-copy",
-  "draft": "“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\n\nedit로 운영자 답변을 입력하세요.",
+  "draft": "“입구 표지의 최종 문안은 운영자가 A안 또는 B안 중 하나를 확정해 주세요.”\n\nA안 · “A의 첫 문장은 망원경 대기 줄을 가리키고”\nB안 · “B의 첫 문장은 입장 방법을 적었습니다.”\n근거 문장 · “A의 첫 문장은 망원경 대기 줄을 가리키고, B의 첫 문장은 입장 방법을 적었습니다.”\n\nedit로 운영자 답변을 입력하세요.",
   "mode": "choice",
   "model": "anthropic:claude-haiku-5-5",
   "frames": [

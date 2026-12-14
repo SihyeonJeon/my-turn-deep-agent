@@ -145,6 +145,13 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
                    or entry.quote not in reports.get(entry.file, "") for entry in choices):
                 return "Copy every option description verbatim from its evidence file."
             draft += "\n\n" + "\n".join(f"{entry.label} · “{entry.quote}”" for entry in choices)
+            quoted = {entry.quote for entry in choices} | {quote}
+            for entry in choices:
+                sentences = re.split(r"(?<=[.!?])\s+|\n+", reports[entry.file])
+                sentence = next((line.strip() for line in sentences if entry.quote in line), entry.quote)
+                if sentence not in quoted:
+                    draft += f"\n근거 문장 · “{sentence}”"
+                    quoted.add(sentence)
         draft += "\n\nedit로 운영자 답변을 입력하세요." if mode != "approval" else ""
         assert_clean(draft)
         result[:] = [{"draft": draft, "quote": quote, "mode": mode,

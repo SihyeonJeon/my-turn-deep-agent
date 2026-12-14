@@ -40,4 +40,4 @@ choice_state=$(mktemp -d)
 .venv/bin/python task_ledger.py --state "$choice_state" outbox
 ```
 
-녹화 재생에는 API 키가 필요 없습니다. 본인 키로 새 초안을 만들 때는 `--draft-tape`를 빼고 실행합니다. [실행 기록](records/)에는 21개 입력, 승인·수정·거절과 A/B 선택 추적이 있습니다.
+녹화 재생에는 API 키가 필요 없습니다. 본인 키로 새 초안을 만들 때는 `--draft-tape`를 빼고 실행합니다. Haiku가 검증 가능한 초안을 내지 못하면 Sonnet으로 다시 시도합니다. [실행 기록](records/)에는 21개 입력, 승인·수정·거절과 A/B 선택 추적이 있습니다.

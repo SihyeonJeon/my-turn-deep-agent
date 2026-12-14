@@ -618,7 +618,7 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
     return result
 
 
-def review_item(root,topic,key,*,model=HAIKU,tape=None,client=None):
+def review_item(root,topic,key,*,model=None,tape=None):
     from reply_draft import draft_reply
     if not re.fullmatch(KEY,topic) or not re.fullmatch(KEY,key):
         raise ValueError("Invalid item key.")
@@ -640,7 +640,7 @@ def review_item(root,topic,key,*,model=HAIKU,tape=None,client=None):
         with (root/"traces"/f"{run}.jsonl").open("a",encoding="utf-8") as log:
             def emit(kind,data):
                 write_record(log,kind,data)
-            reply=draft_reply(job,item,tape["model"] if tape else model,emit,tape,client=client)
+            reply=draft_reply(job,item,model,emit,tape)
             prepare_review(root,run,packet,reply["draft"],emit,policy=reply)
         save(root/"ledger_reviews"/f"{run}.json",
              {"topic":topic,"item":key,"revision":item["updated"],"mode":reply["mode"]})
@@ -709,7 +709,7 @@ def main():
     cmd.add_argument("topic")
     cmd.add_argument("key")
     cmd.add_argument("--draft-tape",type=Path)
-    cmd.add_argument("--draft-model",default=HAIKU)
+    cmd.add_argument("--draft-model")
     cmd.add_argument("--readable",action="store_true",help=argparse.SUPPRESS)
     cmd.add_argument("--json",action="store_true")
     cmd=sub.add_parser("review")

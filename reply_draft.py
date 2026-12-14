@@ -1,6 +1,7 @@
 """Delegate a grounded worker reply, before opening the durable review."""
 import json
 import re
+from collections import Counter
 from typing import Literal
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
@@ -16,7 +17,7 @@ from langchain_core.tools import tool
 from agent import Tape, fingerprint, make_model, message_input
 from pydantic import BaseModel
 
-from redact import assert_clean
+from redact import assert_clean, screen
 
 NAME = "worker-reply"
 PREFIX = "보조 에이전트입니다. 운영자 승인에 따라 회신합니다."
@@ -45,8 +46,6 @@ def approved_reply(quote, answer):
 
 
 EXPLICIT_CONSENT = re.compile(r"승인|동의|허가|허용|approve|consent|authorize|allow", re.I)
-CHOICE_REQUEST = re.compile(r"중에?\s*(?:하나를?\s*)?(?:골라|선택|정해|확정)|\b(?:choose|pick)\s+(?:one|between)\b", re.I)
-OWNER_INPUT = re.compile(r"또는|중 하나|\bvs\.?\b|\b(?:either|choose|pick)\b|연락처|비밀번호|결제|인증 코드", re.I)
 
 
 class DelegateReply(BaseChatModel):
@@ -88,21 +87,45 @@ def evidence_for(job, source):
     return evidence.read_text()
 
 
-def draft_reply(job, item, model, emit, tape=None, *, client=None):
-    files = {"/item.json": json.dumps(item, ensure_ascii=False, sort_keys=True, indent=2)}
+class DraftUnavailable(ValueError):
+    """A model did not produce a draft that could be verified."""
+
+
+def draft_reply(job, item, model, emit, tape=None):
+    from workspace import HAIKU, SONNET
+
+    if tape:
+        return _draft_with_model(job, item, tape["model"], emit, tape)
+    if model is not None:
+        return _draft_with_model(job, item, model, emit)
+    try:
+        return _draft_with_model(job, item, HAIKU, emit)
+    except DraftUnavailable:
+        emit("draft_escalation", {"reason": "no_verified_haiku_draft"})
+        return _draft_with_model(job, item, SONNET, emit)
+
+
+def _draft_with_model(job, item, model, emit, tape=None):
+    counts = Counter()
+    files = {"/item.json": json.dumps(screen(item, counts), ensure_ascii=False, sort_keys=True, indent=2)}
     sources = [item["source"]]
     if item.get("original_source") and item["original_source"] != sources[0]:
         sources.append(item["original_source"])
+    reports = {}
     for index, source in enumerate(sources, 1):
-        files[f"/report-{index}.txt"] = evidence_for(job, source)
-        if source["quote"] not in files[f"/report-{index}.txt"]:
-            raise ValueError("The item quotation is absent from its cited evidence.")
+        name = f"/report-{index}.txt"
+        reports[name] = evidence_for(job, source)
+        files[name] = screen(reports[name], counts)
+        if source["quote"] not in reports[name] or source["quote"] not in files[name]:
+            raise ValueError("The item quotation cannot be verified in screened evidence.")
+    if counts:
+        emit("draft_screened", dict(counts))
     assert_clean(files)
     quote = sources[0]["quote"]
     opened = set()
     result = []
     calls = 0
-    client = Tape(frames=tape["frames"]) if tape else client or make_model(model)
+    client = Tape(frames=tape["frames"]) if tape else make_model(model)
 
     @tool
     def submit_reply(
@@ -118,13 +141,11 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
             return "Read the item and all evidence files first."
         if quote_from_report != quote:
             return "Copy the current source quote verbatim from /report-1.txt."
-        reports = {name: text for name, text in files.items() if name.startswith("/report-")}
         choices = options or []
-        if mode != "choice" and CHOICE_REQUEST.search(quote):
-            return "The current request asks for a selection. List the source options in choice mode."
         draft = f"“{quote}”"
         if mode == "approval":
-            if not EXPLICIT_CONSENT.search(quote) or OWNER_INPUT.search(quote + " " + item["action"]):
+            if not EXPLICIT_CONSENT.search(quote):
+                emit("draft_keyword_refused", {"rule": "EXPLICIT_CONSENT", "mode": mode})
                 return "This item requires a choice or owner input. Use choice or information."
             if not approval_subject.strip().endswith(("을", "를")) or len(approval_subject) > 160:
                 return "Give only the specific object of consent, ending in 을 or 를."
@@ -150,9 +171,9 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
             draft += "\n\n" + "\n".join(f"{entry.label} · “{entry.quote}”" for entry in choices)
             quoted = {entry.quote for entry in choices} | {quote}
             for entry in choices:
-                sentences = re.split(r"(?<=[.!?])\s+|\n+", reports[entry.file])
+                sentences = re.split(r"(?<=[.!?])\s+|\n+", files[entry.file])
                 sentence = next((line.strip() for line in sentences if entry.quote in line), entry.quote)
-                if sentence not in quoted:
+                if sentence not in quoted and sentence in reports[entry.file]:
                     draft += f"\n근거 문장 · “{sentence}”"
                     quoted.add(sentence)
         draft += "\n\nedit로 운영자 답변을 입력하세요." if mode != "approval" else ""
@@ -179,7 +200,7 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
             return ModelResponse(result=[AIMessage(content=result[0]["draft"])])
         calls += 1
         if calls > 6:
-            raise ValueError("The reply drafting lookup budget was exhausted.")
+            raise DraftUnavailable("The reply drafting lookup budget was exhausted.")
         tools = [tool for tool in req.tools if tool.name in {"read_file", "submit_reply"}]
         system = SystemMessage(content=PROMPT)
         messages = [message_input(m) for m in [system, *req.messages]]
@@ -210,6 +231,6 @@ def draft_reply(job, item, model, emit, tape=None, *, client=None):
         parent.invoke({"messages": [("user", "Draft the worker reply for review.")]},
                       {"recursion_limit": 20, "max_concurrency": 1})
     if not result or (tape and (client.index != len(client.frames) or result[0]["draft"] != tape["draft"] or result[0]["mode"] != tape["mode"])):
-        raise ValueError("No verified draft matched the reply evidence.")
+        raise DraftUnavailable("No verified draft matched the reply evidence.")
     emit("draft_verified", {**result[0], "files": sorted(opened)})
     return result[0]

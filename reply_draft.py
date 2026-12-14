@@ -34,9 +34,11 @@ distinct exact sentence or clause describing it. Report names are /report-N.txt.
 fact, login, confirmation of work actually done, or another owner-only action, use information.
 When unsure, require owner input. Call submit_reply only after looking up the evidence."""
 OWNER_STEPS = """
-For information mode, give up to four owner_steps copied exactly from the reports. Include only
-instructions or details for the owner's action, such as where, which account, or what to send.
-Omit guesses and worker-only follow-up. Each step supplies the exact quote and its report file."""
+For information mode, use only /report-1.txt for owner_steps. Identify the report entry for this
+item's current request. Copy up to four exact instructions or details for that act, such as where
+to go, which account to use, what to send, or when to do it. Skip separate requests in the same
+report, older revisions, status, rationale and worker follow-up. Leave owner_steps empty when
+the request already says all the report provides. Each step supplies the exact quote and file."""
 
 
 class ReplyEvidence(BaseModel):
@@ -190,7 +192,7 @@ def _draft_with_model(job, item, model, emit, tape=None):
         if mode == "information" and owner_actions:
             verified_steps = {}
             for step in owner_steps or []:
-                if (step.quote.strip() and step.quote != quote
+                if (step.file == "/report-1.txt" and step.quote.strip() and step.quote != quote
                         and step.quote in files.get(step.file, "")
                         and step.quote in reports.get(step.file, "")):
                     verified_steps.setdefault(step.quote, step)

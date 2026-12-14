@@ -7,11 +7,11 @@
   "draft": "“마감 시각 전에 발주자 계정에서 최종 제출해 주세요.”\n- “인쇄소에서는 작업자 계정에 업로드 권한만 주고, 발주자 계정에 최종 제출 버튼을 둡니다.”\n- “최종 제출 마감은 2027-02-19 16:00 KST입니다.”\n\n처리했으면 done을 선택하세요. --text-file로 메모를 남길 수 있습니다.",
   "frames": [
     {
-      "input_sha256": "4c3f8541045cdef3130adb91891e9050e15afa6a4a5a642f198d6a60a8d3426b",
+      "input_sha256": "e68f14389c9b6ae339eed303889dfbd4e86f796a998ed317b7637c1e542fc4ce",
       "output": {
         "content": [
           {
-            "id": "toolu_013ZJGkf1Dn1QETd2iVAPZAt",
+            "id": "toolu_01LfVqNjFaNQs1aoAPqA8UCq",
             "caller": {
               "type": "direct"
             },
@@ -23,7 +23,7 @@
             "toolset_name": null
           },
           {
-            "id": "toolu_01EX4fJb2AKScy7ZUYhHuHin",
+            "id": "toolu_01PhxfaHB4tjZZTGG5yrWHis",
             "caller": {
               "type": "direct"
             },
@@ -41,7 +41,7 @@
             "args": {
               "file_path": "/item.json"
             },
-            "id": "toolu_013ZJGkf1Dn1QETd2iVAPZAt",
+            "id": "toolu_01LfVqNjFaNQs1aoAPqA8UCq",
             "type": "tool_call"
           },
           {
@@ -49,19 +49,19 @@
             "args": {
               "file_path": "/report-1.txt"
             },
-            "id": "toolu_01EX4fJb2AKScy7ZUYhHuHin",
+            "id": "toolu_01PhxfaHB4tjZZTGG5yrWHis",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 1730,
+          "input_tokens": 1787,
           "output_tokens": 104,
-          "total_tokens": 1834,
+          "total_tokens": 1891,
           "input_token_details": {
             "cache_read": 0,
             "cache_creation": 0,
-            "ephemeral_5m_input_tokens": 1726,
+            "ephemeral_5m_input_tokens": 1783,
             "ephemeral_1h_input_tokens": 0
           },
           "output_token_details": {
@@ -71,16 +71,16 @@
       }
     },
     {
-      "input_sha256": "563bf6db54d141b230e695f008427a3cee743636bccf2426a73615c47f29469f",
+      "input_sha256": "28385b9af2f28f0e9a70dfcb62df39f09fb6e85cb70eef13c767148f9d7aa4b7",
       "output": {
         "content": [
           {
-            "signature": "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",
+            "signature": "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",
             "thinking": "",
             "type": "thinking"
           },
           {
-            "id": "toolu_01EgTo27zYv9JFMDvM7YEYri",
+            "id": "toolu_01GP3XEa9F8ebWZ1MH3pTdNo",
             "caller": {
               "type": "direct"
             },
@@ -128,23 +128,23 @@
                 }
               ]
             },
-            "id": "toolu_01EgTo27zYv9JFMDvM7YEYri",
+            "id": "toolu_01GP3XEa9F8ebWZ1MH3pTdNo",
             "type": "tool_call"
           }
         ],
         "invalid_tool_calls": [],
         "usage_metadata": {
-          "input_tokens": 3297,
-          "output_tokens": 683,
-          "total_tokens": 3980,
+          "input_tokens": 3354,
+          "output_tokens": 747,
+          "total_tokens": 4101,
           "input_token_details": {
-            "cache_read": 1726,
+            "cache_read": 1783,
             "cache_creation": 0,
             "ephemeral_5m_input_tokens": 1569,
             "ephemeral_1h_input_tokens": 0
           },
           "output_token_details": {
-            "reasoning": 384
+            "reasoning": 448
           }
         }
       }

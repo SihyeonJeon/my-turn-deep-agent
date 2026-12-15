@@ -11,6 +11,8 @@ python3 -m venv .venv
 .venv/bin/python -m pip install -r requirements.txt
 ```
 
+Ubuntu·Debian에서 `ensurepip` 오류가 나면 `sudo apt install python3.12-venv`를 설치한 뒤 다시 실행합니다.
+
 **오프라인** · 설치를 마치면 키와 인터넷 연결 없이 예제를 실행할 수 있습니다.
 
 ```sh

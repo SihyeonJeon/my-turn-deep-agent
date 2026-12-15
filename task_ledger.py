@@ -698,7 +698,7 @@ def main():
     parser.add_argument("--state",type=Path,default=Path("runs/task-ledger"))
     from notice_policy import delivery_messages, drain, job_notices, register, timing_value
     from preferences import DEFAULT_FILE, read_preferences
-    from ledger_view import event_line, excerpt, outbox_text, review_text, standing_text
+    from ledger_view import event_line, excerpt, jobs_text, outbox_text, review_text, standing_text
     from slack_intake import SlackReport, render_unassigned, route_report
     parser.add_argument("--timing",type=timing_value)
     parser.add_argument("--preferences",type=Path,default=DEFAULT_FILE)
@@ -711,7 +711,7 @@ def main():
         cmd.add_argument("--cascade",action="store_true")
         cmd.add_argument("--json",action="store_true",help="Print JSON Lines instead of the reading view.")
         cmd.add_argument("--compact",action="store_true",help="Show episode outcomes and notice quotations with less context.")
-    sub.add_parser("list")
+    sub.add_parser("list").add_argument("--json",action="store_true")
     cmd=sub.add_parser("review-item")
     cmd.add_argument("topic")
     cmd.add_argument("key")
@@ -729,7 +729,17 @@ def main():
     sub.add_parser("outbox").add_argument("--json",action="store_true")
     opts=parser.parse_args()
     if opts.mode=="list":
-        print(encode(list_jobs(opts.state)));return 0
+        jobs=list_jobs(opts.state)
+        if opts.json:
+            print(encode(jobs))
+        else:
+            labels={}
+            for topic in jobs:
+                paths=sorted((opts.state/"jobs"/topic/"events").glob("*.json"),reverse=True)
+                reports=(load(path,{}) for path in paths)
+                labels[topic]=next((row["job_label"] for row in reports if row.get("job_label")),topic)
+            print(jobs_text(jobs,labels))
+        return 0
     if opts.mode=="review-item":
         if opts.draft_tape and not opts.draft_tape.is_file():
             parser.error("The draft recording file is missing.")

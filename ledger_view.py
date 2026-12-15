@@ -83,6 +83,20 @@ def outbox_text(rows):
                         *(row["body"] for row in rows)])
 
 
+def jobs_text(jobs, labels):
+    sections=[]
+    for topic, rows in jobs.items():
+        lines=[labels.get(topic,topic)]
+        if not rows:
+            lines.append("열린 항목 없음")
+        for item in rows:
+            lines.append(f"- {item['title']}")
+            if quote:=item.get("source",{}).get("quote"):
+                lines.extend(f"  {line}" for line in f"“{quote}”".splitlines())
+        sections.append("\n".join(lines))
+    return "\n\n".join(sections)
+
+
 def standing_text(snapshot, labels, *, markdown=True, counts_only=False, unassigned=0):
     lines=[f"{'# ' if markdown else ''}{snapshot['at'][:10]} · 남은 일", ""]
     found=False

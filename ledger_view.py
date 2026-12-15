@@ -14,6 +14,10 @@ def excerpt(text, limit=65):
 
 
 def event_line(event, result, timing, *, compact=False):
+    if result["state"]=="skipped":
+        at=event.at.astimezone(KST)
+        return (f"{at:%m/%d %H:%M} · {event.job_label or event.topic} · 녹화본에 없는 입력 · 모델 호출이 필요합니다\n"
+                "  바뀐 입력은 live 명령으로 실행하세요: task_ledger.py --state <폴더> live <이벤트 폴더>")
     kind={"worker":"작업자 보고","operator":"운영자 답변","tick":"시간 점검",
           "reference":"출처 기록","page":"공지 변경","snapshot":"기존 업무 기록"}[event.kind]
     labels=[]

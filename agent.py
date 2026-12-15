@@ -142,6 +142,10 @@ def message_input(message):
     return {name: getattr(message, name) for name in fields if hasattr(message, name)}
 
 
+class TapeInputMismatch(ValueError):
+    """The recorded response belongs to a different model input."""
+
+
 class Tape(BaseChatModel):
     frames: list[dict]
     index: int = 0
@@ -155,10 +159,10 @@ class Tape(BaseChatModel):
 
     def _generate(self, messages, **kwargs):
         if self.index >= len(self.frames):
-            raise ValueError("녹화에 더 이상 모델 응답이 없습니다.")
+            raise TapeInputMismatch("녹화에 더 이상 모델 응답이 없습니다.")
         frame = self.frames[self.index]
         if frame["input_sha256"] != fingerprint([message_input(m) for m in messages]):
-            raise ValueError("녹화와 현재 모델 입력이 다릅니다.")
+            raise TapeInputMismatch("녹화와 현재 모델 입력이 다릅니다.")
         self.index += 1
         return ChatResult(generations=[ChatGeneration(message=AIMessage(**frame["output"]))])
 

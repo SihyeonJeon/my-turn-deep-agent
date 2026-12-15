@@ -19,7 +19,7 @@ from langsmith import tracing_context
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
 
-from agent import Document, Tape, encode, fingerprint, make_model, message_input, usage
+from agent import Document, Tape, TapeInputMismatch, encode, fingerprint, make_model, message_input, usage
 from redact import assert_clean
 from run import write_record
 from workspace import HAIKU, SONNET, Packet, desk, notes, prepare_review, review as resume_review
@@ -524,7 +524,8 @@ def commit(path,record):
     save(path/"receipts"/f"{event['id']}.json",record["result"])
 
 
-def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False,buffered=False):
+def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,trace=False,bootstrap=False,
+              buffered=False,recorded=False):
     event.checked()
     legacy=bool(tape and not tape.get("ledger_version"))
     path=root/"jobs"/event.topic
@@ -562,17 +563,17 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                     changed,outgoing={},[]
                 elif reason:=candidates(fp,event,standing,load(path/"seen.json",{})):
                     if tape and tape.get("gate")!=reason:
-                        raise ValueError("Recorded gate differs.")
+                        raise TapeInputMismatch("Recorded gate differs.")
                     result["gate"]=reason
                     changed,outgoing={},[]
                 else:
                     if tape and tape.get("gate"):
-                        raise ValueError("Recorded gate needs its earlier ledger state.")
+                        raise TapeInputMismatch("Recorded gate needs its earlier ledger state.")
                     def infer(identifier,replay):
                         frames.clear()
                         if replay:
                             if replay["event"]!=event.id:
-                                raise ValueError("Recorded event differs.")
+                                raise TapeInputMismatch("Recorded event differs.")
                             client=Tape(frames=replay["frames"])
                         else:
                             key=identifier.split(":",1)[0].upper()+"_API_KEY"
@@ -603,6 +604,12 @@ def run_event(root,event,model=SONNET,*,timing="digest",tape=None,cascade=False,
                     emit("proposal",plan.model_dump(mode="json"))
                     changed,outgoing=apply(standing,plan,event,timing,notify=not (bootstrap or buffered),legacy=legacy)
                 result.update(changes=list(changed.values()),notices=outgoing)
+            except TapeInputMismatch as error:
+                if recorded:
+                    result.update(state="skipped",gate="recording_missing",detail=str(error))
+                else:
+                    result.update(state="error",error="ValueError",detail=str(error))
+                changed={}
             except Exception as error:
                 result.update(state="error",error=type(error).__name__)
                 if type(error) is ValueError:
@@ -764,6 +771,7 @@ def main():
     labels={}
     unassigned_path=opts.state/"unassigned-slack"
     errors=False
+    missing_recordings=0
     legacy_stream=False
     delivery_times = preferences.active_delivery_times
 
@@ -808,13 +816,23 @@ def main():
         tape=None
         if opts.mode=="recorded" or opts.mode=="events" and not (opts.model or opts.cascade):
             tape=load(opts.tapes/f"{path.stem}.json")
-            if tape is None and event.kind not in {"tick"}:
+            if tape is None and event.kind!="tick" and opts.mode!="recorded":
                 # Gate-only recordings have an empty proposal file.
                 parser.error(f"Missing recording for {path.name}")
         if tape:
             legacy_stream=not tape.get("ledger_version")
-        result=run_event(opts.state,event,model,timing="digest" if legacy_stream else "wait",tape=tape,cascade=cascade,
-                         trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",buffered=not legacy_stream)
+        if opts.mode=="recorded" and tape is None and event.kind!="tick":
+            result={"event":event.id,"topic":event.topic,"at":event.at.isoformat(),
+                    "state":"skipped","gate":"recording_missing","changes":[],"notices":[],"usage":{}}
+        else:
+            result=run_event(opts.state,event,model,timing="digest" if legacy_stream else "wait",tape=tape,cascade=cascade,
+                             trace=bool(os.getenv("LANGSMITH_API_KEY")) and opts.mode!="recorded",
+                             buffered=not legacy_stream,recorded=opts.mode=="recorded")
+        if result["state"]=="skipped":
+            missing_recordings+=1
+            ends_with_batch=False
+            print(encode(result) if json_view else event_line(event,result,timing,compact=opts.compact),flush=True)
+            continue
         if not legacy_stream and result["state"]=="ok":
             register(opts.state,event,result)
             if not delivery_times:
@@ -833,14 +851,16 @@ def main():
             print(event_line(event,result,timing,compact=opts.compact),flush=True)
             for notice in result["notices"]:
                 print(notice["text"],flush=True)
-    if not json_view and packets and not ends_with_batch:
+    if not json_view and packets and (not ends_with_batch or missing_recordings):
         snapshot={"at":packets[-1][0].at.astimezone(KST).isoformat(),"jobs":list_jobs(opts.state)}
         unassigned=[load(path) for path in sorted(unassigned_path.glob("*.json"))]
+        if missing_recordings:
+            print(f"\n녹화본에 없는 입력 {missing_recordings}건")
         print("\n"+standing_text(snapshot,labels,markdown=False,counts_only=opts.compact,
                                  unassigned=len(unassigned)),end="")
         if unassigned and not opts.compact:
             print("\n"+render_unassigned(unassigned,markdown=False),end="")
-    return int(errors)
+    return 1 if errors else 3 if missing_recordings else 0
 
 
 if __name__=="__main__":

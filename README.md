@@ -21,6 +21,8 @@ judge_state=$(mktemp -d)
   --tapes sample-week/proposals
 ```
 
+녹화 재생은 저장된 입력에만 응답합니다. 이벤트를 고친 뒤에는 아래 라이브 명령으로 실행합니다.
+
 **라이브** · 심사자 본인의 Anthropic 키를 환경 변수 `ANTHROPIC_API_KEY`에 설정한 셸에서 실행합니다.
 
 ```sh

@@ -668,7 +668,7 @@ def review_ledger_item(root, run, decision, text=None, *, at=None, suppress=Fals
         already_closed=item and item.get("review")=={"run":run,"decision":decision}
         if accepted and (not item or item["updated"]!=link["revision"]
                          or (item["status"] not in OPEN and not already_closed)):
-            raise ValueError("Open a review for the latest item revision.")
+            raise ValueError("이 항목의 최신 요청에 대한 검토를 새로 여세요.")
         result=resume_review(root,run,decision,text,at=at,suppress=suppress)
         if item and not already_closed:
             item["review"]={"run":run,"decision":decision}

@@ -10,12 +10,31 @@ sample_state=$(mktemp -d)
   --draft-tape sample-week/reply-draft.json
 ```
 
-초안은 공개 요청을 인용하고 공개를 승인한다는 회신을 보여 줍니다. 화면의 실행 키를 `sample_review`에 넣고 명령 하나를 실행합니다. 다른 분기를 보려면 새 상태 폴더에서 주간 예제와 검토를 다시 엽니다.
+초안은 공개 요청을 인용하고 공개를 승인한다는 회신을 보여 줍니다. 화면의 실행 키를 `sample_review`에 넣고 명령 하나를 실행합니다.
+
+승인
 
 ```sh
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" approve
+```
+
+수정
+
+다른 분기를 보려면 새 상태 폴더에서 주간 예제와 검토를 다시 엽니다.
+
+```sh
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" edit --text-file sample-week/edit.txt
+```
+
+거절
+
+```sh
 .venv/bin/python task_ledger.py --state "$sample_state" review "$sample_review" reject
+```
+
+발송함 확인
+
+```sh
 .venv/bin/python task_ledger.py --state "$sample_state" outbox
 ```
 
@@ -63,4 +82,16 @@ done
 ```sh
 .venv/bin/python task_ledger.py --state "$print_state" review "$print_review" done
 .venv/bin/python task_ledger.py --state "$print_state" outbox
+```
+
+## 도구 호출 기록
+
+[기록 파일](traces/)에서 이벤트별 JSONL을 읽을 수 있습니다. `kind`가 `tool_call`인 줄의 `data.name`은 호출한 도구, `data.args.file_path`는 읽은 파일입니다. `kind`가 `proposal`일 때 `data.rationale`은 변경을 제안하지 않은 이유를 담고, `data.changes`가 빈 배열이면 바뀐 항목이 없습니다. 모델을 부르기 전에 넘긴 경우에는 `result`의 `data.gate`에 이유가 기록됩니다.
+
+[03-restatement 기록](traces/03-restatement-starhall.jsonl)에서 앞선 보고를 읽고 빈 변경 목록을 제안한 줄입니다.
+
+```jsonl
+{"at": 1797410700.1369328, "kind": "tool_call", "data": {"name": "read_file", "args": {"file_path": "/history/02-worker.txt"}, "id": "toolu_017nVjLyHPa3MR8x7FqmFYvS", "type": "tool_call"}}
+{"at": 1797410700.1480722, "kind": "tool_call", "data": {"name": "submit_changes", "args": {"rationale": "입구 표지 A/B 선택은 아직 미해결이며 새 시안이나 일정 변경이 없어 변경 사항이 없습니다."}, "id": "toolu_01BA6fLBbA7kToyZZTvBaNgf", "type": "tool_call"}}
+{"at": 1797410700.155669, "kind": "proposal", "data": {"changes": [], "rationale": "입구 표지 A/B 선택은 아직 미해결이며 새 시안이나 일정 변경이 없어 변경 사항이 없습니다.", "uncertain": false}}
 ```

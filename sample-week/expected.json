@@ -1,0 +1,107 @@
+[
+  {
+    "event": "01-sign",
+    "class": "listed",
+    "notices": 0
+  },
+  {
+    "event": "02-repeat",
+    "class": "skipped_repeat",
+    "notices": 0
+  },
+  {
+    "event": "03-restatement",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "04-window",
+    "class": "notice",
+    "notices": 1
+  },
+  {
+    "event": "05-permission",
+    "class": "listed",
+    "notices": 0
+  },
+  {
+    "event": "06-withdrawal",
+    "class": "closed",
+    "notices": 0
+  },
+  {
+    "event": "07-window",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "08-default",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "09-window",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "10-quick-ask",
+    "class": "listed",
+    "notices": 0
+  },
+  {
+    "event": "11-quick-answer",
+    "class": "closed",
+    "notices": 0
+  },
+  {
+    "event": "12-quick-window",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "13-choice",
+    "class": "closed",
+    "notices": 0
+  },
+  {
+    "event": "14-deadline",
+    "class": "listed",
+    "notices": 1
+  },
+  {
+    "event": "15-receipt",
+    "class": "closed",
+    "notices": 0
+  },
+  {
+    "event": "16-unassigned",
+    "class": "held_unassigned",
+    "notices": 0
+  },
+  {
+    "event": "17-review",
+    "class": "listed",
+    "notices": 0
+  },
+  {
+    "event": "18-window",
+    "class": "quiet_hold",
+    "notices": 0
+  },
+  {
+    "event": "19-quiet-end",
+    "class": "notice",
+    "notices": 1
+  },
+  {
+    "event": "20-monday-evening",
+    "class": "unchanged",
+    "notices": 0
+  },
+  {
+    "event": "21-sunday-evening",
+    "class": "unchanged",
+    "notices": 0
+  }
+]

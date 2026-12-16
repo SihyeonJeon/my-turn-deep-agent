@@ -1,4 +1,4 @@
-# 개인 작업 비서
+# 내 차례
 
 여러 일을 맡긴 한 운영자를 위해 작업자 보고와 본인 답변을 읽고, 운영자 손을 기다리는 일을 목록으로 보여 줍니다. 답이 들어오거나 작업자가 요청을 거두면 항목을 닫고, 일정 시간이 지나도 남은 요청은 출처 문장을 인용해 알립니다.
 
@@ -21,6 +21,13 @@ judge_state=$(mktemp -d)
   --tapes sample-week/proposals
 ```
 
+**시험**
+
+```sh
+.venv/bin/python -m pip install pytest
+.venv/bin/python -m pytest -q
+```
+
 녹화 재생은 저장된 입력에만 응답합니다. 이벤트를 고친 뒤에는 아래 라이브 명령으로 실행합니다.
 
 **라이브** · 심사자 본인의 Anthropic 키를 환경 변수 `ANTHROPIC_API_KEY`에 설정한 셸에서 실행합니다.
@@ -30,7 +37,14 @@ judge_live=$(mktemp -d)
 .venv/bin/python task_ledger.py --state "$judge_live" live sample-week/events
 ```
 
-라이브 기본 모델은 Haiku 5.5입니다. 제안에 불확실성이 있거나 제안 제출이 실패하면 Sonnet 5.5로 다시 읽습니다. Sonnet 단독 실행에는 `--model anthropic:claude-sonnet-5-5`를 사용합니다.
+```sh
+./score_week.py "$judge_state"
+./score_week.py "$judge_live"
+```
+
+기본 설정 라이브 5회: 21개 중 일치 21, 21, 21, 21, 21. 예제의 예상 결과는 기본 녹화 기록에서 가져왔습니다.
+
+라이브 기본 모델은 Haiku 5.5입니다. 제안에 불확실성이 있거나 제안 제출이 실패하면 Sonnet 5.5로 다시 읽습니다. Sonnet 단독 실행에는 `--model anthropic:claude-sonnet-5-5`를 사용합니다. 예제 녹화본 11개는 `anthropic:claude-sonnet-5-5`로, 3개는 `anthropic:claude-haiku-5-5`로 녹화했습니다.
 
 처리 결과는 시각과 작업명 바로 뒤에 나옵니다. 보고 첫 문장은 아래 줄에 표시합니다. `--compact`를 쓰면 보고 첫 문장을 접고 배정 보류 건수만 표시합니다. 알림은 인용문 전문을 보여 주며, 마지막에는 미결 목록과 배정 보류 보고가 나옵니다. `recorded` 또는 `live` 명령 끝에 `--json`을 넣으면 JSONL을 출력합니다. 작업 기록과 파일 조회 내역은 상태 폴더의 `jobs/`에 저장됩니다. 예제 시간은 각 입력에 적힌 한국 시각을 사용합니다.
 
@@ -49,6 +63,8 @@ judge_live=$(mktemp -d)
 | 일 2/21 | 08:30은 알림 제한 시간입니다. 종이숲 공개 승인 요청은 09:00에 알립니다. 미결 목록에서 승인·수정·거절을 재생할 수 있습니다. |
 
 기본 재생에서는 21개 이벤트, 알림 3개, 마지막 미결 항목 1개가 나옵니다. [승인·수정·거절 재생과 실행 기록](sample-week/README.md)
+
+[영상에 나온 실행을 같은 입력으로 재생하는 명령](sample-week/video/README.md)
 
 ## 알림 설정
 
